@@ -41,6 +41,18 @@ tidy -- tidy-up --all
 kit reads a `~/` at the start of a word as your home folder when the job runs. Quote it, or
 your shell writes your full home path into the line.
 
+A script you keep in kit-config goes by its path in the folder of the line:
+
+```bash
+# Runs laptop/jobs/go-cache on laptop
+kit nightly add go-cache -- nice -n 10 jobs/go-cache
+```
+
+A relative path runs from the folder of the declarations file that declares the line: the
+folder named for the Mac, or `shared/` for a shared line. A Mac copied from laptop runs its own
+copy of the script. If a line names a file in another Mac's folder, `kit status` flags it, and
+says what to write.
+
 For example, a nightly job can clear a scratch folder of files untouched for a week. kit clears none of your folders: a job like that is yours.
 
 ## What each run does
@@ -76,7 +88,8 @@ kit check add db -- pg_isready -h 127.0.0.1
 <img src="../art/running-by-itself-check.webp" alt="kit check add db at a terminal: declared in laptop, and failing now, with what the check printed" width="540">
 
 If a check fails, the first line it prints is what `kit status` shows. A check must change
-nothing, and finish within a minute.
+nothing, and finish within a minute. A relative path in a check runs from the folder of its
+line too.
 
 ## kit.app needs Full Disk Access
 

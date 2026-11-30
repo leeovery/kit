@@ -557,7 +557,7 @@ func (a *app) build(ctx context.Context, command, logName string, face render.Fa
 		return nil, err
 	}
 	if len(own.Entries) > 0 {
-		checks = append(checks, steps.Own(observed, home, own))
+		checks = append(checks, steps.Own(observed, home, cfg.Dir, machine, own))
 	}
 	byHand, err := cfg.List(config.ManualKind, machine)
 	if err != nil {

@@ -264,7 +264,7 @@ func (a *app) jobs(r *run) (hourly, daily []nightly.Job, err error) {
 			return nil, nil, err
 		}
 		for _, e := range list.Entries {
-			cmd, err := steps.OwnCommand(home, e.Value, jobTimeout)
+			cmd, err := steps.OwnCommand(home, r.cfg.Dir, e, jobTimeout)
 			if err != nil {
 				return nil, nil, fmt.Errorf("%s: %s: %w", e.Pos(), e.Name, err)
 			}
@@ -275,6 +275,9 @@ func (a *app) jobs(r *run) (hourly, daily []nightly.Job, err error) {
 				}
 				return nil
 			}}
+			for _, s := range steps.Strays(r.cfg.Dir, r.machine, cmd) {
+				job.Attention = append(job.Attention, s.Item(nightly.CheckName+":"+job.Name, e))
+			}
 			if section == config.HourlyKind {
 				hourly = append(hourly, job)
 			} else {
