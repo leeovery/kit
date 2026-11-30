@@ -77,6 +77,9 @@ func Check(jobs []Job, nightly bool, stateDir string, now func() time.Time) engi
 			case len(problems) == 0:
 				summary = "its first run comes on the hour"
 			}
+			for _, j := range jobs {
+				problems = append(problems, j.Attention...)
+			}
 			if len(problems) > 0 {
 				return check.Result{State: check.Attention, Summary: summary, Items: problems}
 			}

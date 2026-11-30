@@ -206,6 +206,30 @@ func TestExecRunsInItsOwnEnvironmentAndDirectory(t *testing.T) {
 	}
 }
 
+// A relative path to the program is found in the directory it runs in,
+// never kit's own, as is a relative path it's given.
+func TestExecFindsARelativeProgramInItsDirectory(t *testing.T) {
+	r, _ := programs(t, nil)
+	work := t.TempDir()
+	for name, body := range map[string]string{"jobs/tidy": "#!/bin/sh\nread -r line < \"$1\"; echo \"$line\"\n", "data/input": "from its directory\n"} {
+		path := filepath.Join(work, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(body), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	res, err := r.Run(t.Context(), runner.Command{Name: "jobs/tidy", Args: []string{"data/input"}, Dir: work})
+	if err != nil || string(res.Stdout) != "from its directory\n" {
+		t.Errorf("Run(jobs/tidy data/input) = %q, %v; want what its directory's data/input holds", res.Stdout, err)
+	}
+	if _, err := r.Run(t.Context(), runner.Command{Name: "jobs/tidy", Dir: t.TempDir()}); !errors.Is(err, runner.ErrNotFound) {
+		t.Errorf("Run(jobs/tidy) in a directory without it = %v, want ErrNotFound", err)
+	}
+}
+
 // The environment a runner says a command runs in is the one the program
 // sees, through every wrapper: Exec's, a Prepared's variables over it, the
 // command's own over those, then its context's; a variable nothing sets,

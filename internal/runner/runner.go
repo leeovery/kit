@@ -31,7 +31,8 @@ var ErrAnsweredLate = errors.New("it ended before it was answered")
 
 // Command is a program to run, and how.
 type Command struct {
-	// Name is the program: a name, found on kit's PATH, or a path to it.
+	// Name is the program: a name, found on kit's PATH, or a path to it, a
+	// relative one from Dir.
 	Name string
 	Args []string
 	// Dir is the directory it runs in: kit's own when "".

@@ -170,6 +170,10 @@ not the `[prefs …]` sections or the ordering options on a `[manual]` line.
 | `[hourly]` | A name, then a command | `kit hourly` |
 | `[nightly]` | A name, then a command | `kit nightly` |
 
+The line `go-cache -- jobs/go-cache` in `laptop/declarations` runs `laptop/jobs/go-cache`. A
+command in `[checks]`, `[hourly]` or `[nightly]` runs from the folder of its declarations file.
+See [running by itself](running-by-itself.md).
+
 The five `[prefs …]` sections belong to apps' settings, which get a
 [page of their own](apps-settings.md).
 

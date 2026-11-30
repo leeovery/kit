@@ -1131,7 +1131,17 @@ tools, a line each, with `--after` and `--before`), `paths` (kit's PATH, in orde
 Mac's, then the shared file's), `homebrew formulae`, `homebrew casks`, `app store apps`,
 `npm packages`, `composer packages`, `github extensions`, `macos login items`,
 `claude mcp` (and `claude mcp <folder>`), `steps` (the steps of the user's own), `manual`, `checks`, `hourly`, `nightly`
-(jobs of the user's own: a name, then `--` and a command, `~/` expanding in any word). A section kit doesn't know is refused, never
+(jobs of the user's own: a name, then `--` and a command, `~/` expanding in any word). A
+command of `checks`, `hourly` or `nightly` runs in the folder of the declarations file declaring
+it (`steps.OwnCommand`), as a step of the user's own runs in its folder: a script kept in the
+config repository goes by its path there, as `jobs/go-cache`, and a Mac copied with `kit machine
+add --from` runs its own copy; a file it writes by a relative path lands in that folder. A word
+naming a path in a Mac's folder other than the line's own (`Repo.Strays`: a folder `kit.toml`
+names as a Mac, case aside, or one the repository no longer has, as a removed Mac's; never a dot
+folder) is an item needing attention, though the line still runs: the job's, of `nightly`, or
+the check's, of `checks`. It says the relative path the line can say instead, if the line's own
+folder has that file, or to copy the file there first. A bare name gets `./`, as a bare word is
+found on the PATH. A section kit doesn't know is refused, never
 skipped; so is a line before any section, a section twice, or a file named for a Mac
 `kit.toml` doesn't know.
 

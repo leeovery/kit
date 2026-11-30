@@ -77,7 +77,7 @@ func (a *app) addLine(ctx context.Context, r *run, name string, args []string, d
 		says := []string{"declared in " + scope + said}
 		switch kind {
 		case config.ChecksKind:
-			says = append(says, a.tryCheck(ctx, r, entry))
+			says = append(says, a.tryCheck(ctx, r, scope, entry))
 		case config.ManualKind:
 			if m, err := steps.ParseManual(r.homeDir, entry); err == nil && m.Command != nil {
 				res, err := r.run.Run(ctx, *m.Command)
@@ -94,9 +94,10 @@ func (a *app) addLine(ctx context.Context, r *run, name string, args []string, d
 	return c.finish()
 }
 
-// tryCheck runs a check just declared, saying how it stands.
-func (a *app) tryCheck(ctx context.Context, r *run, e config.Entry) string {
-	cmd, err := steps.OwnCommand(r.homeDir, e.Value, 0)
+// tryCheck runs a check just declared in scope, saying how it stands.
+func (a *app) tryCheck(ctx context.Context, r *run, scope string, e config.Entry) string {
+	e.Scope = scope
+	cmd, err := steps.OwnCommand(r.homeDir, r.cfg.Dir, e, 0)
 	if err != nil {
 		return err.Error()
 	}

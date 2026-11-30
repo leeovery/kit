@@ -2,8 +2,11 @@ package steps_test
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/leeovery/kit/internal/check"
 	"github.com/leeovery/kit/internal/config"
@@ -28,7 +31,7 @@ func TestOwnChecks(t *testing.T) {
 	fake.On("gone").Fails(runner.ErrNotFound)
 	fake.On("slow").Fails(context.DeadlineExceeded)
 
-	step := steps.Own(fake, "/home/someone", own(
+	step := steps.Own(fake, "/home/someone", steps.Repo{Dir: "/home/someone/.config/kit", Macs: []string{"laptop"}}, own(
 		[2]string{"dns", "-- dig +short @127.0.0.1 example.com"},
 		[2]string{"containers", "-- ~/bin/check-containers"},
 		[2]string{"quiet", "-- quiet"},
@@ -70,8 +73,55 @@ func TestOwnChecks(t *testing.T) {
 func TestOwnChecksPassing(t *testing.T) {
 	fake := runnertest.New(t)
 	fake.On("true")
-	res := steps.Own(fake, "/home/someone", own([2]string{"fine", "-- true"})).Check(t.Context())
+	res := steps.Own(fake, "/home/someone", steps.Repo{Dir: "/home/someone/.config/kit", Macs: []string{"laptop"}}, own([2]string{"fine", "-- true"})).Check(t.Context())
 	if res.State != check.OK || res.Summary != "1 check, passing" {
 		t.Errorf("Check() = %+v", res)
+	}
+}
+
+// A line's command runs in the folder of the declarations file declaring
+// it, its words as a shell has them: ~ the home, the rest as they are.
+func TestOwnCommandRunsFromItsFolder(t *testing.T) {
+	const home, repo = "/Users/someone", "/Users/someone/.config/kit"
+	tests := []struct {
+		name, scope, value string
+		want               runner.Command
+	}{
+		{"shared", "shared", "-- jobs/tidy --all", runner.Command{Name: "jobs/tidy", Args: []string{"--all"}, Dir: repo + "/shared"}},
+		{"a Mac's", "laptop", "-- nice -n 10 jobs/go-cache", runner.Command{Name: "nice", Args: []string{"-n", "10", "jobs/go-cache"}, Dir: repo + "/laptop"}},
+		{"from the home", "studio", "-- ~/bin/sweep ~/Downloads", runner.Command{Name: home + "/bin/sweep", Args: []string{home + "/Downloads"}, Dir: repo + "/studio"}},
+		{"absolute", "laptop", "-- /usr/bin/true /tmp/x", runner.Command{Name: "/usr/bin/true", Args: []string{"/tmp/x"}, Dir: repo + "/laptop"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := steps.OwnCommand(home, repo, config.Entry{Name: "job", Value: tt.value, Scope: tt.scope}, time.Minute)
+			tt.want.Timeout = time.Minute
+			if err != nil || got.Name != tt.want.Name || !slices.Equal(got.Args, tt.want.Args) || got.Dir != tt.want.Dir || got.Timeout != tt.want.Timeout {
+				t.Errorf("OwnCommand(%q) = %+v, %v; want %+v", tt.value, got, err, tt.want)
+			}
+		})
+	}
+}
+
+// Through kit's own runner, a relative program and a relative argument are
+// both the files of the folder the line's declared in.
+func TestOwnCommandRunsItsFolderFiles(t *testing.T) {
+	repo := t.TempDir()
+	for name, body := range map[string]string{"studio/jobs/tidy": "#!/bin/sh\nread -r line < \"$1\"; echo \"$line\"\n", "studio/jobs/list": "studio's own\n"} {
+		path := filepath.Join(repo, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(body), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cmd, err := steps.OwnCommand("/Users/someone", repo, config.Entry{Name: "tidy", Value: "-- jobs/tidy jobs/list", Scope: "studio"}, time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := runner.Exec{Env: []string{}, Now: time.Now}.Run(t.Context(), cmd)
+	if err != nil || string(res.Stdout) != "studio's own\n" {
+		t.Errorf("Run(%s) = %q, %v; want what studio/jobs/list holds", cmd, res.Stdout, err)
 	}
 }

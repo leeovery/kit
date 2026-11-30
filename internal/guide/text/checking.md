@@ -21,6 +21,16 @@
   GitHub: `kit status kit-version` says when one is newer than the kit
   running. Nothing upgrades kit by itself: the person runs
   `brew upgrade leeovery/tools/kit`.
+- Checks and jobs of the person's own (`kit check add`, `kit hourly add`,
+  `kit nightly add`) run their commands from the folder of the
+  declarations file declaring the line. A script kept in kit-config
+  goes by its path in that folder, as in `jobs/go-cache`, never by a full
+  path into a Mac's folder: a Mac copied from this one would still run this
+  Mac's copy. A file the command writes by a relative path lands in that
+  folder too. `kit status` flags a line naming a path in a Mac's folder
+  other than its own, in the job's item of `nightly` or the check's of
+  `checks`, saying what to write instead, or where to copy the file first.
+  A line moved to shared runs its relative paths from shared.
 - `kit reconcile`: settles what differs from the config, and commits or
   undoes edits made by hand in kit-config.
 

@@ -43,6 +43,23 @@ your shell writes your full home path into the line.
 
 For example, a nightly job can clear a scratch folder of files untouched for a week. kit clears none of your folders: a job like that is yours.
 
+## Scripts kept in kit-config
+
+A script you keep in kit-config goes by a path from the folder of its declarations file:
+
+```bash
+# Runs laptop/jobs/go-cache on laptop
+kit nightly add go-cache -- nice -n 10 jobs/go-cache
+```
+
+A job runs inside kit-config, from the folder of its declarations file: the folder named for
+the Mac, or `shared/` for a shared line. A file the job writes by a relative path lands in that
+folder too, the same as for a step of your own. A Mac copied from laptop runs its own copy of
+the script.
+
+If a line names a file in another Mac's folder, `kit status` flags the line. The flag says what
+to write instead, or where to copy the file first.
+
 ## What each run does
 
 | Every hour | Once a night |
@@ -76,7 +93,8 @@ kit check add db -- pg_isready -h 127.0.0.1
 <img src="../art/running-by-itself-check.webp" alt="kit check add db at a terminal: declared in laptop, and failing now, with what the check printed" width="540">
 
 If a check fails, the first line it prints is what `kit status` shows. A check must change
-nothing, and finish within a minute.
+nothing, and finish within a minute. A relative path in a check runs from the folder of its
+line too.
 
 ## kit.app needs Full Disk Access
 

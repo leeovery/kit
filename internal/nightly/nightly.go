@@ -96,6 +96,10 @@ type Job struct {
 	Title string
 	// Run does the job, saying what went wrong when it fails.
 	Run func(ctx context.Context) error
+	// Attention is what needs attention in how the job's declared, though
+	// it still runs, as a path it names in another Mac's folder: items of
+	// the scheduled runs' check.
+	Attention []check.Item
 }
 
 // Area is the jobs' area, as the views group steps.

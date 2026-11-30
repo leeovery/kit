@@ -66,7 +66,7 @@ func (e Exec) timed() *clock {
 }
 
 func (e Exec) Run(ctx context.Context, cmd Command) (Result, error) {
-	program, err := e.Find(cmd.Name)
+	program, err := e.Find(cmd.program())
 	if err != nil {
 		return Result{ExitCode: -1}, err
 	}
@@ -356,6 +356,15 @@ func (e Exec) Environ(ctx context.Context, cmd Command) ([]string, bool) {
 func (e Exec) Has(name string) bool {
 	_, err := e.Find(name)
 	return err == nil
+}
+
+// program is the program c names, to find: a relative path from its Dir, as
+// it runs there, never from kit's own directory.
+func (c Command) program() string {
+	if c.Dir != "" && strings.Contains(c.Name, "/") && !filepath.IsAbs(c.Name) {
+		return filepath.Join(c.Dir, c.Name)
+	}
+	return c.Name
 }
 
 // Find finds the program name on Path, or checks a path to it.

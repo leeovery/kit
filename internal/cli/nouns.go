@@ -99,6 +99,15 @@ const movedWhole = `
 
 With --shared, its name alone moves the line the Macs declare, as written.`
 
+// runsFrom is how adding a check or a job says where its command runs.
+const runsFrom = `
+
+The command runs in the folder of the declarations file that declares it: a
+relative path, as in jobs/go-cache, is a file in this Mac's folder, or in
+shared with --shared, so it keeps working in a Mac copied from this one. A
+~/ starts at the home, and a bare name is found on kit's PATH. A line moved to
+the shared file runs its relative paths from shared then.`
+
 // undeclaredWhere is how removing says where a thing's undeclared.
 const undeclaredWhere = `
 
@@ -298,6 +307,9 @@ func newLineAdd(a *app, name, short string) *cobra.Command {
 		config.NightlyKind: "Declare a job of your own, a command kit nightly runs in the nightly run,\nonce a day.",
 		config.ManualKind:  "Declare a step done by hand: what to do, and a command saying whether it's\ndone (else kit manual done marks it). The command runs once, to say how it\nstands.",
 	}[name]
+	if name != config.ManualKind {
+		long += runsFrom
+	}
 	cmd := &cobra.Command{
 		Use:   lineUsage(name),
 		Short: short + " (--shared: every Mac)",
