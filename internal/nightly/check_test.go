@@ -85,6 +85,15 @@ func TestCheckHasAJobsAttention(t *testing.T) {
 	if res.State != check.Attention || len(res.Items) != 1 || res.Items[0] != needs || res.Summary != "last ran: hourly 11:02 · nightly 03:00" {
 		t.Errorf("Check() = %s %q, items %+v; want attention, the job's item", res.State, res.Summary, res.Items)
 	}
+	// Before the first run, the summary still says it's to come.
+	dir = t.TempDir()
+	if err := nightly.Update(dir, func(r *nightly.Record) { *r = nightly.Record{Scheduled: at(5, 11, 30)} }); err != nil {
+		t.Fatal(err)
+	}
+	res = nightly.Check(jobs, true, dir, func() time.Time { return now }).Check(context.Background())
+	if res.State != check.Attention || len(res.Items) != 1 || res.Summary != "its first run comes on the hour" {
+		t.Errorf("before the first run, Check() = %s %q, items %+v; want attention, its first run to come", res.State, res.Summary, res.Items)
+	}
 }
 
 // What the check says of the runs tells the person what to do.

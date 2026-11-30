@@ -105,7 +105,8 @@ const runsFrom = `
 The command runs in the folder of the declarations file that declares it: a
 relative path, as in jobs/go-cache, is a file in this Mac's folder, or in
 shared with --shared, so it keeps working in a Mac copied from this one. A
-~/ starts at the home, and a bare name is found on kit's PATH.`
+~/ starts at the home, and a bare name is found on kit's PATH. A line moved to
+the shared file runs its relative paths from shared then.`
 
 // undeclaredWhere is how removing says where a thing's undeclared.
 const undeclaredWhere = `

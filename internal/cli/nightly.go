@@ -257,7 +257,7 @@ func nightlyPipeline(jobs []nightly.Job, due map[string]bool, r *run, now func()
 // built-in ones its features switch on, settings capture last of the
 // nightly ones, so it can never hold up the rest.
 func (a *app) jobs(r *run) (hourly, daily []nightly.Job, err error) {
-	home := r.homeDir
+	home, repo := r.homeDir, steps.Repo{Dir: r.cfg.Dir, Macs: r.cfg.MacNames()}
 	for _, section := range []string{config.HourlyKind, config.NightlyKind} {
 		list, err := r.cfg.List(section, r.machine)
 		if err != nil {
@@ -275,7 +275,7 @@ func (a *app) jobs(r *run) (hourly, daily []nightly.Job, err error) {
 				}
 				return nil
 			}}
-			for _, s := range steps.Strays(r.cfg.Dir, r.machine, cmd) {
+			for _, s := range repo.Strays(e, cmd) {
 				job.Attention = append(job.Attention, s.Item(nightly.CheckName+":"+job.Name, e))
 			}
 			if section == config.HourlyKind {

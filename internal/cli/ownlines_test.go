@@ -54,10 +54,11 @@ func TestStatusFlagsALineInAnotherMacsFolder(t *testing.T) {
 	w.writeSection(t, "laptop", "nightly", "go-cache -- nice -n 10 ~/.config/kit/studio/jobs/go-cache\n")
 	w.writeSection(t, "laptop", "checks", "disk -- ~/.config/kit/old/checks/disk\n")
 	w.fake.On(filepath.Join(w.home, ".config", "kit", "old", "checks", "disk"))
+	w.write(t, filepath.Join(".config", "kit", "laptop", "jobs", "go-cache"), "")
 	out, _, code := w.run(t, "status", "nightly", "checks")
 	for _, want := range []string{
-		"nightly problem go-cache: studio/jobs/go-cache is in another Mac's folder (laptop/declarations:5 can say jobs/go-cache, which runs from laptop/)\n",
-		"checks attention 1 check, passing\nchecks problem disk: old/checks/disk is in another Mac's folder (laptop/declarations:8 can say checks/disk, which runs from laptop/)\n",
+		"nightly problem go-cache: studio/jobs/go-cache is in another Mac's folder (laptop/declarations:5 can say jobs/go-cache, the copy at laptop/jobs/go-cache)\n",
+		"checks attention 1 check, passing\nchecks problem disk: old/checks/disk is in another Mac's folder (copy it to laptop/checks/disk, then laptop/declarations:8 can say checks/disk)\n",
 	} {
 		if !strings.Contains(out, want) || code != 0 {
 			t.Errorf("kit status printed\n%s exit %d; want it to hold\n%s", out, code, want)

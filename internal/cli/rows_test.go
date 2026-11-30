@@ -54,7 +54,7 @@ func TestEveryStepHasARow(t *testing.T) {
 		steps.Prefs(nil, "", never), steps.FullDiskAccess(steps.Granting{}, &steps.Access{Home: home}), steps.Restore(steps.Restoring{}),
 		steps.ConfigEdits(gitrepo.Repo{}), steps.ConfigSync(gitrepo.Repo{Run: fake}, never, steps.Pulled{}), steps.ConfigPrivate(gitrepo.Repo{Run: fake}),
 		steps.Disk(fake), steps.Memory(fake), steps.Load(fake, never),
-		steps.Own(fake, home, "", "", config.List{}),
+		steps.Own(fake, home, steps.Repo{}, config.List{}),
 		steps.Manual(fake, home, state, config.List{}, nil), steps.OwnManual(fake, state, steps.ManualStep{Name: "sign-in"}, nil),
 		steps.ScriptStep(fake, admin, steps.Script{Name: "fonts"}), steps.BrokenScript(config.Entry{Name: "gpg-key"}, errors.New("unread")),
 		nightly.Check(nil, true, state, never),

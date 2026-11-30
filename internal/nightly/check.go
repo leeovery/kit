@@ -69,7 +69,6 @@ func Check(jobs []Job, nightly bool, stateDir string, now func() time.Time) engi
 				if o, ok := rec.Jobs[j.Name]; ok && !o.OK {
 					add(j.Name, j.Title+" failed: "+o.Said, "kit nightly "+j.Name+" runs it again; kit log shows its last run")
 				}
-				problems = append(problems, j.Attention...)
 			}
 			summary := "never run on a schedule"
 			switch {
@@ -77,6 +76,9 @@ func Check(jobs []Job, nightly bool, stateDir string, now func() time.Time) engi
 				summary = "last ran: " + strings.Join(glance, " · ")
 			case len(problems) == 0:
 				summary = "its first run comes on the hour"
+			}
+			for _, j := range jobs {
+				problems = append(problems, j.Attention...)
 			}
 			if len(problems) > 0 {
 				return check.Result{State: check.Attention, Summary: summary, Items: problems}

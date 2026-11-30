@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
-	"slices"
 	"strings"
 	"time"
 
@@ -26,21 +25,21 @@ const ownTimeout = time.Minute
 // name, then -- and a command. The contract: exit 0 when all's well;
 // otherwise the first line it prints says what's wrong. A ~ starting the
 // command is the home; it runs in the folder of the declarations file
-// declaring it, in the config repository at configDir. A path a line names
-// in a Mac's folder other than machine's needs attention, though the check
-// still runs.
-func Own(run runner.Runner, home, configDir, machine string, list config.List) engine.Step {
+// declaring it, in the config repository repo. A path a line names in a
+// Mac's folder other than its own needs attention, though the check still
+// runs (Repo.Strays).
+func Own(run runner.Runner, home string, repo Repo, list config.List) engine.Step {
 	return engine.Step{
 		Name: OwnName, Title: "Your checks", Area: AreaChecks,
 		Check: func(ctx context.Context) check.Result {
 			var problems [][3]string
 			var strays []check.Item
 			for _, e := range list.Entries {
-				what, cmd := own(ctx, run, home, configDir, e)
+				what, cmd := own(ctx, run, home, repo.Dir, e)
 				if what != "" {
 					problems = append(problems, [3]string{e.Name, e.Name + ": " + what, "your check, " + e.Pos()})
 				}
-				for _, s := range Strays(configDir, machine, cmd) {
+				for _, s := range repo.Strays(e, cmd) {
 					strays = append(strays, s.Item(OwnName+":"+e.Name, e))
 				}
 			}
@@ -88,48 +87,14 @@ func OwnCommand(home, configDir string, e config.Entry, timeout time.Duration) (
 	return runner.Command{Name: words[0], Args: words[1:], Dir: filepath.Join(configDir, e.Scope), Timeout: timeout}, nil
 }
 
-// Stray is a path a line of the user's own names in another Mac's folder
-// of the config repository: copied with that Mac's folder, the line still
-// runs the first Mac's file, and fails once that folder's gone.
-type Stray struct {
-	// Path is where it is in the config repository, as in
-	// laptop/jobs/go-cache; Instead is the same path within that Mac's
-	// folder, as in jobs/go-cache, as the line could say it.
-	Path, Instead string
-}
-
-// Strays are the paths cmd, a line of the user's own on machine, names in
-// another Mac's folder of the config repository at configDir: a relative
-// one as it runs, from the folder it runs in.
-func Strays(configDir, machine string, cmd runner.Command) []Stray {
-	if cmd.Name == "" {
-		return nil
+// programAt is the program cmd names, as saying it isn't there says it: a
+// relative path where kit looked for it, its folder's name first, as in
+// laptop/jobs/go-cache; else the program's name.
+func programAt(cmd runner.Command) string {
+	if cmd.Dir != "" && strings.Contains(cmd.Name, "/") && !filepath.IsAbs(cmd.Name) {
+		return filepath.Join(filepath.Base(cmd.Dir), cmd.Name)
 	}
-	var strays []Stray
-	for _, w := range slices.Concat([]string{cmd.Name}, cmd.Args) {
-		if !filepath.IsAbs(w) {
-			w = filepath.Join(cmd.Dir, w)
-		}
-		rel, err := filepath.Rel(configDir, w)
-		if err != nil || !filepath.IsLocal(rel) {
-			continue
-		}
-		folder, within, ok := strings.Cut(rel, string(filepath.Separator))
-		if ok && folder != config.Shared && folder != machine {
-			strays = append(strays, Stray{Path: rel, Instead: within})
-		}
-	}
-	return strays
-}
-
-// Item is the stray as kit status says it: an item, its id within id,
-// named for e, the line naming it.
-func (s Stray) Item(id string, e config.Entry) check.Item {
-	return check.Item{
-		ID: id + ":" + s.Path, State: Problem,
-		Name:   e.Name + ": " + s.Path + " is in another Mac's folder",
-		Detail: e.Pos() + " can say " + s.Instead + ", which runs from " + e.Scope + "/",
-	}
+	return filepath.Base(cmd.Name)
 }
 
 // Outcome says what's wrong with a command of the user's own, as it ran:
@@ -140,7 +105,7 @@ func Outcome(cmd runner.Command, res runner.Result, err error) string {
 	case err == nil:
 		return ""
 	case errors.Is(err, runner.ErrNotFound):
-		return filepath.Base(cmd.Name) + " isn't there"
+		return programAt(cmd) + " isn't there"
 	case !exited:
 		return "it didn't finish: " + err.Error()
 	}
