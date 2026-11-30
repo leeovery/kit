@@ -124,10 +124,10 @@ type Carded interface {
 
 // Misser is a kind whose list of what's installed can miss what is, as
 // the App Store's, read from Spotlight's index, misses an app installed a
-// moment ago.
+// moment ago, and macOS settings' a setting unchanged since kit began
+// watching its domain.
 type Misser interface {
-	// Missed finds which of names, declared and not listed, are installed
-	// after all.
+	// Missed finds which of names, not listed, are installed after all.
 	Missed(ctx context.Context, names []string) ([]Installed, error)
 }
 

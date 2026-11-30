@@ -43,6 +43,8 @@ keeps them:
 - Capture saves those keys alone, in `<mac>/keys/<domain>.plist` on the
   prefs branch, and never the domain's other keys: declare those as
   `kit defaults` lines, such as the Dock's size.
+- With prefs on, the keys a line names are prefs' alone: the defaults kind
+  never lists them as new, changed or removed settings.
 - Restore merges the keys into the domain as it stands, and restarts the
   process only if that changed anything. An item pointing at a file not on
   this Mac, such as the Dock tile of an app not installed, is left out.

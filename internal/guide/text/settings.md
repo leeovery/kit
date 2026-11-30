@@ -12,10 +12,11 @@ then add it, and kit declares it as this Mac has it.
 | backup-exclusion | `[backup exclusions]` | a folder |
 | spotlight-exclusion | `[spotlight exclusions]` | a folder |
 
-`kit defaults add com.apple.dock:autohide` reads the value this Mac has and
-declares it, with `--shared` for every Mac and `--note` saying what it is.
-A setting of the current host only starts `currentHost:`. Lines are written
-as `defaults write` and `pmset` take them; read the section when unsure.
+`kit defaults add com.apple.dock:autohide` reads the value this Mac has,
+however long ago it was changed, and declares it, with `--shared` for every
+Mac and `--note` saying what it is. A setting of the current host only
+starts `currentHost:`. Lines are written as `defaults write` and `pmset`
+take them; read the section when unsure.
 
 Removing differs by kind: `kit defaults remove` unsets the setting, so
 macOS's default comes back; `kit power remove` undeclares it and leaves the
@@ -70,6 +71,10 @@ git's settings, which come after the secrets they can sign with. A setting
 changed by hand afterwards is drift, which `kit reconcile` settles: adopt
 the new value (`kit reconcile <id> --adopt`), or put back the declared one
 (`kit reconcile <id> --revert`).
+
+A defaults line changed in kit-config takes effect at the next `kit apply`
+while the Mac still has the value kit last set: kit sets the new one. If
+the Mac changed too, it's drift, as above.
 
 A setting that needs an app installed, or a file in place, isn't promised
 either on a new Mac: what depends on another step is a step of your own,

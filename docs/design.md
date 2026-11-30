@@ -105,16 +105,24 @@ those comments, as nothing written by hand goes without being asked.
   setting is diverged only once kit has seen it as declared: one the Mac has never had as
   declared (a new Mac, a new line) is missing when unset, or changed when set otherwise;
   applying sets either, and reconcile can adopt a changed one instead (as for power
-  settings, and any kind whose things carry a value). Values compare as
-  macOS reads them (a boolean and 1 or 0 alike). kit also watches a set of Apple's domains
+  settings, and any kind whose things carry a value). The record keeps, with each, the
+  value kit last saw it with as declared (`seen_as`): set otherwise while the Mac still has
+  that value, the line has changed in the config, not the Mac, so it's changed, and applying
+  sets the new value; the Mac set otherwise than that too, or unset, it's diverged. With no
+  such value kept, as from a kit before it, it's diverged till kit next sees it as declared.
+  Values compare as macOS reads them (a boolean and 1 or 0 alike). kit also watches a set of Apple's domains
   (the Dock, Finder, the global domain, the trackpad, the keyboard, screenshots, the menu
   bar clock, Control Center, Stage Manager, Spaces, keyboard shortcuts) and every declared
   setting's domain: the first look takes their values; a setting changed since, not
-  declared, and not one macOS changes by itself (a list in kit: window frames, recent
-  items, timestamps, the Dock's apps) is extra, and reconcile adopts it or puts it back as
+  declared, not one macOS changes by itself (a list in kit: window frames, recent
+  items, timestamps, the Dock's apps, Apple's account's last locale), and, with kit prefs
+  on, not a key a `[prefs keys]` line keeps (kit prefs' own matching, `prefs.Lists.Keeps`:
+  its value stays in the record, for when no line keeps it) is extra, and reconcile adopts it or puts it back as
   it was (a dict whose entries are declared is watched entry by entry). One removed since is
   removed: reconcile's `--adopt` accepts it gone, kit forgetting its value and declaring
-  nothing, or `--revert` puts it back.
+  nothing, or `--revert` puts it back. `kit defaults add` reads the named setting's value on
+  the Mac directly (the kind's `Missed`), so a setting set before kit took its domain's
+  values, and unchanged since, which isn't extra, is declared as it's set all the same.
 - **A kind's program:** while it isn't installed, a kind in the run is deferred, saying what
   it needs, or, with nothing declared, fine.
   Where a kind's command comes from isn't kit's to know: while kit applies (not `kit
@@ -1713,7 +1721,8 @@ refused clone uninstalls it all the same, deleting none of its saved settings an
   domains out.
 - **`[prefs keys]`**: a domain, the keys of it kept, and `--restart` a process, as in
   `com.apple.dock persistent-apps persistent-others --restart Dock` (the Dock's apps and
-  folders): any domain, Apple's included, never one whole. Capture saves those keys alone, in
+  folders): any domain, Apple's included, never one whole. With kit prefs on, the keys are
+  kit prefs' alone: macOS settings never show them as extra. Capture saves those keys alone, in
   `<mac>/keys/<domain>.plist`, a folder of its own so no restore ever replaces a domain with
   them, and saves no domain declared so whole. Restore (full, named or `--pending`) merges
   them into the domain as exported (the whole domain imported back, its other keys as they

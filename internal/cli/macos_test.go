@@ -102,3 +102,33 @@ func TestReconcilePutsBackARemovedSetting(t *testing.T) {
 		t.Errorf("ran\n%s\nwant autohide written back", calls)
 	}
 }
+
+// kit defaults add declares a setting as the Mac has it, set before kit
+// took its domain's values and unchanged since, and writes nothing.
+func TestAddDeclaresASettingSetBeforeKitWatched(t *testing.T) {
+	w := macosWorld(t, "<key>tilesize</key><integer>60</integer>")
+	w.exports("com.apple.WindowManager", "<key>StandardHideWidgets</key><true/>")
+	w.run(t, "status")
+	w.expectSync(t, []string{"laptop/declarations"}, "kit defaults add com.apple.WindowManager:StandardHideWidgets (laptop)")
+	out, errOut, code := w.run(t, "defaults", "add", "com.apple.WindowManager:StandardHideWidgets")
+	if code != 0 || ran(w, "defaults write") {
+		t.Errorf("kit defaults add printed\n%s%s exit %d, ran %q; want it declared, nothing written", out, errOut, code, w.fake.Calls())
+	}
+	if got := w.readSection(t, "laptop", "macos settings"); !strings.Contains(got, "com.apple.WindowManager StandardHideWidgets -bool true\n") {
+		t.Errorf("[macos settings] = %q", got)
+	}
+}
+
+// With kit prefs on, a key a [prefs keys] line keeps is kit prefs': kit
+// reconcile never offers it as a setting, beside one that is.
+func TestReconcileLeavesKeysKitPrefsKeeps(t *testing.T) {
+	w := macosWorld(t, "<key>tilesize</key><integer>60</integer>")
+	w.writeSection(t, "laptop", "features", "prefs\n")
+	w.writeSection(t, "laptop", "prefs keys", "com.apple.finder FXPreferredViewStyle --restart Finder\n")
+	w.run(t, "status")
+	w.exports("com.apple.finder", "<key>FXPreferredViewStyle</key><string>icnv</string><key>ShowPathbar</key><true/>")
+	out, _, _ := w.run(t, "reconcile")
+	if strings.Contains(out, "FXPreferredViewStyle") || !strings.Contains(out, "defaults:com.apple.finder:ShowPathbar") {
+		t.Errorf("kit reconcile printed\n%s\nwant ShowPathbar offered, the kept view style not", out)
+	}
+}

@@ -165,13 +165,15 @@ type Switcher interface {
 // Deps are what every kind is made from: the runner its commands go
 // through, the user's home, XDG's config folder there ("" for the default)
 // and kit's state folder, the backup tools the Mac uses, by the names its
-// [backups] section gives them, the folders apps are installed in, and what
-// kinds share, made once for them all.
+// [backups] section gives them, the folders apps are installed in, whether
+// kit prefs keeps a key of a domain, as a [prefs keys] line does (nil for
+// none), and what kinds share, made once for them all.
 type Deps struct {
 	Run                        runner.Runner
 	Home, ConfigHome, StateDir string
 	Backups                    []string
 	AppDirs                    []string
+	PrefsKeeps                 func(domain, key string) bool
 
 	mu     sync.Mutex
 	shared map[any]any

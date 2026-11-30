@@ -36,6 +36,7 @@ import (
 	"github.com/leeovery/kit/internal/macapp"
 	"github.com/leeovery/kit/internal/nightly"
 	"github.com/leeovery/kit/internal/notice"
+	"github.com/leeovery/kit/internal/prefs"
 	"github.com/leeovery/kit/internal/redact"
 	"github.com/leeovery/kit/internal/release"
 	"github.com/leeovery/kit/internal/render"
@@ -382,7 +383,22 @@ func (a *app) build(ctx context.Context, command, logName string, face render.Fa
 	if err != nil {
 		return nil, err
 	}
+	features, err := r.features()
+	if err != nil {
+		return nil, err
+	}
+	// kept is kit prefs, on for this Mac, whose [prefs keys] lines' keys
+	// macOS settings leave to it.
+	var kept *prefs.Prefs
+	if features.on(steps.FeaturePrefs) {
+		if kept, err = a.prefs(r); err != nil {
+			return nil, err
+		}
+	}
 	deps := &kind.Deps{Run: observed, Home: home, ConfigHome: a.configHome(), StateDir: dirs.State, Backups: backupNames(backups), AppDirs: a.appFolders(home).Dirs}
+	if kept != nil {
+		deps.PrefsKeeps = kept.Lists.Keeps
+	}
 	// granting is how what kit runs in, access, is given Full Disk Access,
 	// which the kinds whose programs need it wait for (accessWaits).
 	granting := steps.GrantingFor(a.Getenv, a.scheduled)
@@ -440,10 +456,6 @@ func (a *app) build(ctx context.Context, command, logName string, face render.Fa
 			r.adminSteps = append(r.adminSteps, step)
 		}
 	}
-	features, err := r.features()
-	if err != nil {
-		return nil, err
-	}
 	// featured is the feature each of the features' steps is for, by the
 	// step's name, to place them as the feature's section says.
 	featured := map[string]string{}
@@ -477,12 +489,8 @@ func (a *app) build(ctx context.Context, command, logName string, face render.Fa
 		checks = append(checks, steps.Backup(observed, b.Driver, a.Now, r.packages))
 	}
 	var settings []engine.Step
-	if features.on(steps.FeaturePrefs) {
-		p, err := a.prefs(r)
-		if err != nil {
-			return nil, err
-		}
-		saving := steps.Prefs(p, r.cfg.Macs[r.machine].From, a.Now)
+	if kept != nil {
+		saving := steps.Prefs(kept, r.cfg.Macs[r.machine].From, a.Now)
 		// Applied after the apps a run installs, it restores the settings
 		// kept for them before they're first opened.
 		for _, apps := range kinds.Apps() {

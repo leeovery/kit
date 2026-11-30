@@ -190,6 +190,9 @@ works like this:
 - **It stops holding if you change those keys,** such as moving a Dock tile. The nightly save
   then keeps your Dock as it is.
 
+The keys a `[prefs keys]` line names belong to apps' settings. While prefs is on, `kit status`
+never lists them as new or changed macOS settings.
+
 A few sections take more after the header:
 
 - **`[claude mcp ~/Code/site]`** holds servers for one project folder.

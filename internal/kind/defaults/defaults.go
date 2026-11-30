@@ -6,6 +6,8 @@
 // line) is missing, and applying writes it. One kit has seen as declared,
 // and that differs now, was changed on the Mac, in System Settings: it's
 // diverged, and applying leaves it for kit reconcile to adopt or revert.
+// One whose line has changed since, the Mac still as kit last saw it
+// declared, was changed in the config: applying writes it.
 // kit also watches a set of Apple's domains, and every domain a setting is
 // declared in, so a setting changed there and not declared shows up, to
 // adopt or put back.
@@ -35,6 +37,9 @@ const recordName = "settings.json"
 type record struct {
 	// Seen are the declared settings kit has seen as declared, by name.
 	Seen map[string]bool `json:"seen,omitempty"`
+	// SeenAs is each declared setting's value as kit last saw it on the
+	// Mac as declared, as XML, by name.
+	SeenAs map[string]string `json:"seen_as,omitempty"`
 	// Domains are the watched domains whose values kit has taken, by
 	// export, as in currentHost:NSGlobalDomain.
 	Domains map[string]bool `json:"domains,omitempty"`
@@ -75,7 +80,7 @@ var noise = map[string][]string{
 		"NSNavPanel*", "NSNavLastRootDirectory", "NSOSPLastRootDirectory", "NSNavRecentPlaces", "*RecentDocuments*", "*LastUsed*",
 		"*Timestamp*", "*timestamp*", "*-stamp", "*Date", "*date", "*Heartbeat*",
 	},
-	"NSGlobalDomain":   {"com.apple.gms.*", "NSLinguisticDataAssets*", "AKLastIDMSEnvironment", "NSPreferredWebServices", "com.apple.springing.*"},
+	"NSGlobalDomain":   {"com.apple.gms.*", "NSLinguisticDataAssets*", "AKLastIDMSEnvironment", "AKLastLocale", "NSPreferredWebServices", "com.apple.springing.*"},
 	"com.apple.spaces": {"SpacesDisplayConfiguration"},
 	// The menu bar's item while an app uses the microphone or camera, and
 	// live activities.
@@ -109,10 +114,13 @@ type Defaults struct {
 	stateDir string
 	// declared are the declared values, by name.
 	declared map[string]declaredValue
-	// seen are the declared settings kit has seen as declared, as its last
-	// look found them.
-	seen  map[string]bool
-	admin func(ctx context.Context) bool
+	// diverged are the declared settings changed on the Mac since kit saw
+	// them as declared, as its last look found them.
+	diverged map[string]bool
+	// prefsKeeps reports whether kit prefs keeps a key of a domain, as a
+	// [prefs keys] line does: nil for none.
+	prefsKeeps func(domain, key string) bool
+	admin      func(ctx context.Context) bool
 }
 
 // declaredValue is a setting as declared: where it is, and its value.
@@ -140,13 +148,14 @@ var Descriptor = kind.Descriptor{
 	Row:        "Mac settings",
 	Installing: kind.Words{Label: "Set", Does: "set it", Doing: "setting", Done: "set"},
 	Removing:   kind.Words{Label: "Unset", Does: "unset it: macOS's default back", Doing: "unsetting", Done: "unset"},
-	New:        func(d *kind.Deps) kind.Kind { return New(d.Run, d.StateDir) },
+	New:        func(d *kind.Deps) kind.Kind { return New(d.Run, d.StateDir, d.PrefsKeeps) },
 }
 
 // New returns macOS settings, driven through run, with kit's records in
-// stateDir.
-func New(run runner.Runner, stateDir string) *Defaults {
-	return &Defaults{run: run, stateDir: stateDir, declared: map[string]declaredValue{}}
+// stateDir, leaving the keys kit prefs keeps (prefsKeeps, nil for none) to
+// it.
+func New(run runner.Runner, stateDir string, prefsKeeps func(domain, key string) bool) *Defaults {
+	return &Defaults{run: run, stateDir: stateDir, declared: map[string]declaredValue{}, prefsKeeps: prefsKeeps}
 }
 
 func (d *Defaults) Name() string    { return kindName }
@@ -156,9 +165,11 @@ func (d *Defaults) Program() string { return "defaults" }
 func (d *Defaults) Verb() string { return "set" }
 
 // Diverges reports whether a setting set otherwise was changed on purpose:
-// whether kit has seen it as declared before. One never seen so (a new Mac,
-// a newly declared line) is set as declared by applying.
-func (d *Defaults) Diverges(name string) bool { return d.seen[name] }
+// whether kit has seen it as declared before, and the Mac has changed since
+// kit last saw it so. One never seen so (a new Mac, a newly declared line),
+// or whose line has changed while the Mac kept what kit last saw declared,
+// is set as declared by applying.
+func (d *Defaults) Diverges(name string) bool { return d.diverged[name] }
 
 // Values reads each setting's declared value.
 func (d *Defaults) Values(list config.List) (config.List, error) {
@@ -299,7 +310,7 @@ func (l look) actual(s config.Setting) (any, bool) {
 // Installed lists the settings on the Mac kit compares: each declared one
 // that's set, or that kit has seen as declared before (one unset since then
 // was unset on the Mac); and each watched one changed since kit took its
-// value and not declared.
+// value, not declared, and not kept by kit prefs.
 func (d *Defaults) Installed(ctx context.Context) ([]kind.Installed, error) {
 	if !runner.Has(d.run, d.Program()) {
 		return nil, fmt.Errorf("defaults: %w", runner.ErrNotFound)
@@ -316,23 +327,38 @@ func (d *Defaults) Installed(ctx context.Context) ([]kind.Installed, error) {
 		if rec.Domains == nil {
 			rec.Domains = map[string]bool{}
 		}
+		if rec.SeenAs == nil {
+			rec.SeenAs = map[string]string{}
+		}
 		if rec.Baseline == nil {
 			rec.Baseline = map[string]string{}
 		}
+		d.diverged = map[string]bool{}
 		for _, name := range slices.Sorted(maps.Keys(d.declared)) {
 			dv := d.declared[name]
 			v, set := l.actual(dv.setting)
 			if set && plist.Equal(v, dv.value) {
-				rec.Seen[name] = true
+				rec.Seen[name], rec.SeenAs[name] = true, plist.XML(v)
 			}
+			d.diverged[name] = rec.Seen[name] && (!set || !asSeen(v, rec.SeenAs[name]))
 			if set || rec.Seen[name] {
 				out = append(out, kind.Installed{Name: name, Explicit: true})
 			}
 		}
-		d.seen = maps.Clone(rec.Seen)
 		out = append(out, d.changed(l, rec)...)
 	})
 	return out, err
+}
+
+// asSeen reports whether v, a declared setting's value on the Mac, is as
+// kit last saw it declared, seen, as XML: never when kit hasn't kept that,
+// as a kit before it didn't.
+func asSeen(v any, seen string) bool {
+	if seen == "" {
+		return false
+	}
+	was, err := plist.ReadValue(seen)
+	return err == nil && plist.Equal(v, was)
 }
 
 // watchedSettings are a domain's settings as kit watches them, by name,
@@ -346,8 +372,8 @@ func (d *Defaults) watchedSettings(id string, m map[string]any) map[string]strin
 }
 
 // settingsOf are the settings m, the domain id's as exported, holds, noise
-// aside: a key's value, or, for a key some of whose entries are declared,
-// each entry's.
+// and the keys kit prefs keeps aside: a key's value, or, for a key some of
+// whose entries are declared, each entry's.
 func (d *Defaults) settingsOf(id string, m map[string]any) map[config.Setting]any {
 	s, _ := config.ParseSetting(id + ":x")
 	byEntry := map[string]bool{}
@@ -358,10 +384,10 @@ func (d *Defaults) settingsOf(id string, m map[string]any) map[config.Setting]an
 	}
 	out := map[config.Setting]any{}
 	for key, v := range m {
-		if isNoise(s.Domain, key) {
+		at := config.Setting{CurrentHost: s.CurrentHost, Domain: s.Domain, Key: key}
+		if isNoise(s.Domain, key) || d.keptByPrefs(at.Name()) {
 			continue
 		}
-		at := config.Setting{CurrentHost: s.CurrentHost, Domain: s.Domain, Key: key}
 		if entries, ok := v.(map[string]any); ok && byEntry[key] {
 			for entry, ev := range entries {
 				at.Entry = entry
@@ -429,6 +455,9 @@ func (d *Defaults) changedIn(id string, now map[string]string, rec *record) []ki
 		case isNoiseSetting(name):
 			// Taken before kit knew it for noise.
 			delete(rec.Baseline, name)
+		case d.keptByPrefs(name):
+			// kit prefs' while a line keeps it: its value stays, for when
+			// none does.
 		case is != was && !d.isDeclared(name):
 			out = append(out, kind.Installed{Name: name, Explicit: true, Removed: !set})
 		}
@@ -446,6 +475,16 @@ func (d *Defaults) changedIn(id string, now map[string]string, rec *record) []ki
 func isNoiseSetting(name string) bool {
 	s, err := config.ParseSetting(name)
 	return err == nil && isNoise(s.Domain, firstKey(s.Key))
+}
+
+// keptByPrefs reports whether kit prefs keeps the setting name, as a
+// [prefs keys] line does, which names a domain, never this host's copy.
+func (d *Defaults) keptByPrefs(name string) bool {
+	if d.prefsKeeps == nil {
+		return false
+	}
+	s, err := config.ParseSetting(name)
+	return err == nil && !s.CurrentHost && d.prefsKeeps(s.Domain, firstKey(s.Key))
 }
 
 // firstKey is a setting's key, without a dict entry's key after it.
@@ -512,14 +551,9 @@ func show(v any) string {
 
 // Value is a setting's value as it's set, as its declared line takes it.
 func (d *Defaults) Value(ctx context.Context, name string) (string, error) {
-	s, err := config.ParseSetting(name)
+	s, err := d.settingNamed(name)
 	if err != nil {
 		return "", err
-	}
-	if dv, ok := d.declared[name]; ok {
-		s = dv.setting
-	} else if colon := strings.LastIndex(s.Key, ":"); colon > 0 && d.entryKey(s.Domain, s.Key[:colon]) {
-		s.Key, s.Entry = s.Key[:colon], s.Key[colon+1:]
 	}
 	v, ok, err := d.valueOf(ctx, s)
 	switch {
@@ -529,6 +563,47 @@ func (d *Defaults) Value(ctx context.Context, name string) (string, error) {
 		return "", fmt.Errorf("%s isn't set", name)
 	}
 	return valueWords(v, s.Entry != ""), nil
+}
+
+// Missed finds which of names, not declared, are set on the Mac after all:
+// a watched setting set before kit took its domain's values, and unchanged
+// since, isn't listed, yet adding it declares it as it's set. A declared
+// one Installed has read already.
+func (d *Defaults) Missed(ctx context.Context, names []string) ([]kind.Installed, error) {
+	var out []kind.Installed
+	for _, name := range names {
+		if d.isDeclared(name) {
+			continue
+		}
+		s, err := d.settingNamed(name)
+		if err != nil {
+			return nil, err
+		}
+		_, set, err := d.valueOf(ctx, s)
+		if err != nil {
+			return nil, err
+		}
+		if set {
+			out = append(out, kind.Installed{Name: name, Explicit: true})
+		}
+	}
+	return out, nil
+}
+
+// settingNamed is the setting name names: a declared one's as declared,
+// else a dict's entry when the dict is declared by its entries.
+func (d *Defaults) settingNamed(name string) (config.Setting, error) {
+	if dv, ok := d.declared[name]; ok {
+		return dv.setting, nil
+	}
+	s, err := config.ParseSetting(name)
+	if err != nil {
+		return s, err
+	}
+	if colon := strings.LastIndex(s.Key, ":"); colon > 0 && d.entryKey(s.Domain, s.Key[:colon]) {
+		s.Key, s.Entry = s.Key[:colon], s.Key[colon+1:]
+	}
+	return s, nil
 }
 
 // valueWords is v, a setting's value, as its declared line takes it after
@@ -698,12 +773,9 @@ func (d *Defaults) Accept(_ context.Context, name string) error {
 // write sets the setting name to v, or unsets it when set is false: a
 // dict's entry by writing the dict whole.
 func (d *Defaults) write(ctx context.Context, name string, v any, set bool) error {
-	s, err := config.ParseSetting(name)
+	s, err := d.settingNamed(name)
 	if err != nil {
 		return err
-	}
-	if colon := strings.LastIndex(s.Key, ":"); colon > 0 && d.entryKey(s.Domain, s.Key[:colon]) {
-		s.Key, s.Entry = s.Key[:colon], s.Key[colon+1:]
 	}
 	if s.Entry == "" {
 		if !set {
@@ -775,6 +847,7 @@ var _ interface {
 	kind.Kind
 	kind.Valued
 	kind.Diverger
+	kind.Misser
 	kind.Admin
 	kind.Blocker
 	kind.Reverter

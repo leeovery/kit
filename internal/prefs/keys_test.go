@@ -14,6 +14,30 @@ import (
 	"github.com/leeovery/kit/internal/prefs"
 )
 
+// Lists keep a key a [prefs keys] line names, of its domain, unless
+// [prefs deny] leaves the domain out.
+func TestListsKeepTheKeysALineNames(t *testing.T) {
+	lists := prefs.Lists{
+		Keys: []prefs.Keys{{Domain: "com.apple.finder", Keys: []string{"FXPreferredViewStyle", "FXArrangeGroupViewBy"}}, {Domain: "com.example.denied", Keys: []string{"Kept"}}},
+		Deny: []string{"com.example.de*"},
+	}
+	cases := []struct {
+		domain, key string
+		want        bool
+	}{
+		{"com.apple.finder", "FXPreferredViewStyle", true},
+		{"com.apple.finder", "FXArrangeGroupViewBy", true},
+		{"com.apple.finder", "ShowPathbar", false},
+		{"com.apple.dock", "FXPreferredViewStyle", false},
+		{"com.example.denied", "Kept", false},
+	}
+	for _, c := range cases {
+		if got := lists.Keeps(c.domain, c.key); got != c.want {
+			t.Errorf("Keeps(%s, %s) = %v, want %v", c.domain, c.key, got, c.want)
+		}
+	}
+}
+
 // A [prefs keys] line is a domain, the keys kept, then --restart and a
 // process, if any; one that doesn't read so is refused, saying where and
 // why.

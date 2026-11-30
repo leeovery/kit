@@ -4,7 +4,7 @@
 # kept (the person's choice, which a snapshot declares). Then each value's
 # plist type, the domain and the key, tab-separated.
 noise	integer	NSGlobalDomain	AKLastIDMSEnvironment
-own	string	NSGlobalDomain	AKLastLocale
+noise	string	NSGlobalDomain	AKLastLocale
 kept	string	NSGlobalDomain	AppleActionOnDoubleClick
 kept	integer	NSGlobalDomain	AppleAntiAliasingThreshold
 kept	integer	NSGlobalDomain	AppleFontSmoothing
