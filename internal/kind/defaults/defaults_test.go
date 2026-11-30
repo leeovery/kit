@@ -454,19 +454,82 @@ func TestASettingSetBeforeKitWatchedIsFoundWhenNamed(t *testing.T) {
 }
 
 // Installing a setting that isn't declared, as adding one the Mac hasn't
-// asks for, writes nothing and says why, each alone: not a setting's name,
-// or not set on this Mac.
+// asks for, writes nothing and says why: not a setting's name; kept by kit
+// prefs; an entry of a dict, which kit adds whole; or not set on this Mac.
 func TestInstallingAnUndeclaredSettingSaysWhy(t *testing.T) {
-	m := newMac(t)
-	m.declare()
-	err := m.d.Install(t.Context(), []string{"StandardHideWidgets", "com.apple.WindowManager:HideDesktop"})
-	for _, want := range []string{`couldn't declare it: "StandardHideWidgets" isn't a setting's name`, "couldn't declare com.apple.WindowManager:HideDesktop: it isn't set on this Mac: set it first, then add it"} {
-		if err == nil || !strings.Contains(err.Error(), want) {
-			t.Errorf("Install() = %v; want it saying %q", err, want)
+	cases := []struct{ name, want string }{
+		{"StandardHideWidgets", `couldn't declare it: "StandardHideWidgets" isn't a setting's name: a domain, a colon and a key`},
+		{"com.apple.finder:FXPreferredViewStyle", "couldn't declare it: kit prefs keeps it, by its [prefs keys] line"},
+		{"com.apple.symbolichotkeys:AppleSymbolicHotKeys:64", "couldn't declare it: kit adds a dictionary whole: add com.apple.symbolichotkeys:AppleSymbolicHotKeys"},
+		{"com.apple.WindowManager:HideDesktop", "couldn't declare it: it isn't set on this Mac: set it first, then add it"},
+	}
+	for _, c := range cases {
+		m := newMac(t)
+		m.d = defaults.New(m.fake, m.state, func(domain, key string) bool {
+			return domain == "com.apple.finder" && key == "FXPreferredViewStyle"
+		})
+		m.set("com.apple.symbolichotkeys", "<key>AppleSymbolicHotKeys</key><dict><key>60</key><dict/></dict>")
+		m.declare()
+		if err := m.d.Install(t.Context(), []string{c.name}); err == nil || err.Error() != c.want {
+			t.Errorf("Install(%s) = %v; want %q", c.name, err, c.want)
+		}
+		if calls := strings.Join(m.fake.Calls(), "\n"); strings.Contains(calls, "defaults write") {
+			t.Errorf("Install(%s) ran\n%s\nwant nothing written", c.name, calls)
 		}
 	}
-	if calls := strings.Join(m.fake.Calls(), "\n"); strings.Contains(calls, "defaults write") {
-		t.Errorf("ran\n%s\nwant nothing written", calls)
+}
+
+// A write to a line kit has never seen as declared that doesn't stick, as
+// the Dock keeps its size within bounds, is still changed, for applying to
+// try again: never diverged, as if the person changed it.
+func TestAWriteThatDoesntStickIsntThePersons(t *testing.T) {
+	const name = "com.apple.dock:tilesize"
+	m := newMac(t)
+	m.set("com.apple.dock", "<key>tilesize</key><integer>48</integer>")
+	list := m.declare(name, "-int 600")
+	m.fake.On("defaults", "write", "com.apple.dock", "tilesize", "-int", "600")
+	m.fake.On("killall", "Dock")
+	if err := m.d.Install(t.Context(), []string{name}); err != nil {
+		t.Fatal(err)
+	}
+	m.set("com.apple.dock", "<key>tilesize</key><integer>128</integer>")
+	if got, want := m.items(list), []string{name + " changed set to 128 install"}; !slices.Equal(got, want) {
+		t.Errorf("items = %q, want %q", got, want)
+	}
+}
+
+// Removing a setting forgets kit saw it as declared: declared again, it's
+// set by applying, not diverged.
+func TestARemovedSettingDeclaredAgainIsSet(t *testing.T) {
+	const name = "com.apple.dock:autohide"
+	m := newMac(t)
+	m.set("com.apple.dock", "<key>autohide</key><true/>")
+	m.items(m.declare(name, "-bool true"))
+	m.fake.On("defaults", "delete", "com.apple.dock", "autohide")
+	m.fake.On("killall", "Dock")
+	if err := m.d.Remove(t.Context(), []string{name}); err != nil {
+		t.Fatal(err)
+	}
+	m.set("com.apple.dock", "")
+	if got, want := m.items(m.declare(name, "-bool true")), []string{name + " missing install"}; !slices.Equal(got, want) {
+		t.Errorf("declared again, items = %q, want %q", got, want)
+	}
+}
+
+// Named, a key kit prefs keeps, or a setting of a domain the Mac hasn't
+// (defaults export prints an empty dict for it, as macOS's does), isn't
+// found.
+func TestKeptKeysAndMissingDomainsArentFoundWhenNamed(t *testing.T) {
+	m := newMac(t)
+	m.d = defaults.New(m.fake, m.state, func(domain, key string) bool {
+		return domain == "com.apple.finder" && key == "FXPreferredViewStyle"
+	})
+	m.set("com.apple.finder", "<key>FXPreferredViewStyle</key><string>icnv</string>")
+	m.set("charger", "")
+	m.declare()
+	found, err := kind.InstalledOf(t.Context(), m.d, []string{"com.apple.finder:FXPreferredViewStyle", "charger:sleep"})
+	if err != nil || len(found) != 0 {
+		t.Errorf("InstalledOf() = %+v, %v; want nothing found", found, err)
 	}
 }
 

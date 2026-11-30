@@ -44,8 +44,8 @@ pull.rebase true
 
 ## What happens
 
-- **`kit apply` sets what's missing.** On a new Mac, for a line you wrote, or for a macOS
-  settings line you changed, kit writes the declared value.
+- **`kit apply` sets what you declared.** kit writes each line you add, on a new Mac too, and
+  each macOS settings line you change.
 - **You see the change at once.** After kit changes a setting, it restarts what
   shows it, such as the Dock, Finder, Control Center or the menu bar, and reloads keyboard shortcuts.
 - **A change by hand is never undone behind your back.** If a declared setting changes on the
@@ -114,7 +114,7 @@ git is different: every global setting that kit-config doesn't declare shows up.
 | `kit reconcile` | Settles what changed by hand |
 
 A power source is `charger`, `battery`, `all` or `ups`. Each command takes `--json`;
-`--help` says what it needs and changes.
+`--help` says what it needs and what it changes.
 
 ## Related
 

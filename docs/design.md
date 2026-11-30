@@ -106,8 +106,10 @@ those comments, as nothing written by hand goes without being asked.
   declared (a new Mac, a new line) is missing when unset, or changed when set otherwise;
   applying sets either, and reconcile can adopt a changed one instead (as for power
   settings, and any kind whose things carry a value). The record keeps, with each, the
-  value kit last saw it with as declared, or last wrote as declared (`seen_as`, so a write
-  no look follows, as reconcile's, still counts): set otherwise while the Mac still has
+  value kit last saw it with as declared, or, once seen so, last wrote as declared
+  (`seen_as`, so a write no look follows, as reconcile's put back, still counts; one never
+  seen waits for a look, so a write that doesn't stick is tried again, never blamed on the
+  person); removing it forgets both: set otherwise while the Mac still has
   that value, the line has changed in the config, not the Mac, so it's changed, and applying
   sets the new value; the Mac set otherwise than that too, or unset, it's diverged. With no
   such value kept, as from a kit before it, it's diverged till kit next sees it as declared.
@@ -125,8 +127,9 @@ those comments, as nothing written by hand goes without being asked.
   the Mac directly (the kind's `Missed`), so a setting set before kit took its domain's
   values, and unchanged since, which isn't extra, is declared as it's set all the same;
   `kit why` of one points at `kit defaults add`, as reconcile has no item for it. A name
-  that isn't a setting's isn't found, so any kind's look for a name (`kit why`) goes on; add
-  refuses it, and a setting this Mac hasn't set, alone, saying so.
+  that isn't a setting's, or a key kit prefs keeps, isn't found, so any kind's look for a
+  name (`kit why`) goes on; add refuses it alone, saying why: not a setting's name, kit
+  prefs' key, a dict's entry (kit adds the dict whole), or not set on this Mac.
 - **A kind's program:** while it isn't installed, a kind in the run is deferred, saying what
   it needs, or, with nothing declared, fine.
   Where a kind's command comes from isn't kit's to know: while kit applies (not `kit

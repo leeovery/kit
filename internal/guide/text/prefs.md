@@ -44,7 +44,8 @@ keeps them:
   prefs branch, and never the domain's other keys: declare those as
   `kit defaults` lines, such as the Dock's size.
 - With prefs on, the keys a line names are prefs' alone: the defaults kind
-  never lists them as new, changed or removed settings.
+  never lists one as a new, changed or removed setting unless it's declared
+  as a defaults line too, and `kit defaults add` refuses one.
 - Restore merges the keys into the domain as it stands, and restarts the
   process only if that changed anything. An item pointing at a file not on
   this Mac, such as the Dock tile of an app not installed, is left out.

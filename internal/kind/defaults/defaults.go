@@ -580,11 +580,12 @@ func (d *Defaults) Value(ctx context.Context, name string) (string, error) {
 // Missed finds which of names, not declared, are set on the Mac after all:
 // a watched setting set before kit took its domain's values, and unchanged
 // since, isn't listed, yet adding it declares it as it's set. A declared
-// one Installed has read already.
+// one Installed has read already; one kit prefs keeps is its, never a
+// setting to declare.
 func (d *Defaults) Missed(ctx context.Context, names []string) ([]kind.Installed, error) {
 	var out []kind.Installed
 	for _, name := range names {
-		if d.isDeclared(name) {
+		if d.isDeclared(name) || d.keptByPrefs(name) {
 			continue
 		}
 		s, err := d.settingNamed(name)
@@ -720,17 +721,19 @@ func (d *Defaults) defaults(ctx context.Context, s config.Setting, args ...strin
 	})
 }
 
-// Install writes each declared setting, kit seeing it as declared as it
-// writes it, then has the apps that read their domains take them up. An
-// undeclared one, which adding asks for only when the Mac hasn't it, isn't
-// written.
+// Install writes each declared setting, then has the apps that read their
+// domains take them up. One kit has seen as declared is seen as it's
+// written, as reconcile's putting it back has no look after; one never
+// seen waits for a look to find the write took, as an app can write its
+// own value back. An undeclared one, which adding asks for only when the
+// Mac hasn't it, isn't written.
 func (d *Defaults) Install(ctx context.Context, names []string) error {
 	var errs []error
 	var domains, written []string
 	for _, name := range names {
 		dv, ok := d.declared[name]
 		if !ok {
-			errs = append(errs, notSet(name))
+			errs = append(errs, d.cantAdd(ctx, name))
 			continue
 		}
 		args := slices.Concat([]string{"write", dv.setting.Domain, dv.setting.Key}, dv.words)
@@ -742,40 +745,62 @@ func (d *Defaults) Install(ctx context.Context, names []string) error {
 	}
 	if len(written) > 0 {
 		errs = append(errs, state.Update(d.stateDir, recordName, func(rec *record) {
-			if rec.Seen == nil {
-				rec.Seen = map[string]bool{}
-			}
 			if rec.SeenAs == nil {
 				rec.SeenAs = map[string]string{}
 			}
 			for _, name := range written {
-				rec.Seen[name], rec.SeenAs[name] = true, plist.XML(d.declared[name].value)
+				if rec.Seen[name] {
+					rec.SeenAs[name] = plist.XML(d.declared[name].value)
+				}
 			}
 		}))
 	}
 	return errors.Join(append(errs, d.takeUp(ctx, domains))...)
 }
 
-// notSet says why name, not declared, can't be added: it isn't a setting's
-// name, or this Mac hasn't it set, so there's no value to declare.
-func notSet(name string) error {
-	if _, err := config.ParseSetting(name); err != nil {
+// cantAdd says why name, not declared and not found set, can't be added:
+// it isn't a setting's name; kit prefs keeps it; it's an entry of a dict,
+// which kit adds whole; or this Mac hasn't it set, so there's no value to
+// declare.
+func (d *Defaults) cantAdd(ctx context.Context, name string) error {
+	s, err := config.ParseSetting(name)
+	switch {
+	case err != nil:
 		return fmt.Errorf("couldn't declare it: %w", err)
+	case d.keptByPrefs(name):
+		return errors.New("couldn't declare it: kit prefs keeps it, by its [prefs keys] line")
 	}
-	return fmt.Errorf("couldn't declare %s: it isn't set on this Mac: set it first, then add it", name)
+	if dict, _, ok := strings.Cut(s.Key, ":"); ok {
+		whole := config.Setting{CurrentHost: s.CurrentHost, Domain: s.Domain, Key: dict}
+		if v, _, err := d.valueOf(ctx, whole); err == nil {
+			if _, isDict := v.(map[string]any); isDict {
+				return fmt.Errorf("couldn't declare it: kit adds a dictionary whole: add %s", whole.Name())
+			}
+		}
+	}
+	return errors.New("couldn't declare it: it isn't set on this Mac: set it first, then add it")
 }
 
-// Remove unsets each setting: macOS's default comes back.
+// Remove unsets each setting: macOS's default comes back, and kit forgets
+// having seen it as declared, so a line declaring it again is set.
 func (d *Defaults) Remove(ctx context.Context, names []string) error {
 	var errs []error
-	var domains []string
+	var domains, unset []string
 	for _, name := range names {
 		if err := d.write(ctx, name, nil, false); err != nil {
 			errs = append(errs, fmt.Errorf("%s: %w", name, err))
 			continue
 		}
 		s, _ := config.ParseSetting(name)
-		domains = append(domains, s.Domain)
+		domains, unset = append(domains, s.Domain), append(unset, name)
+	}
+	if len(unset) > 0 {
+		errs = append(errs, state.Update(d.stateDir, recordName, func(rec *record) {
+			for _, name := range unset {
+				delete(rec.Seen, name)
+				delete(rec.SeenAs, name)
+			}
+		}))
 	}
 	return errors.Join(append(errs, d.takeUp(ctx, domains))...)
 }

@@ -163,7 +163,7 @@ func TestAddRefusesWhatIsntSetAlone(t *testing.T) {
 	w := macosWorld(t, "<key>tilesize</key><integer>60</integer><key>autohide</key><true/>")
 	w.expectSync(t, []string{"laptop/declarations"}, "kit defaults add com.apple.dock:autohide (laptop)")
 	out, errOut, code := w.run(t, "defaults", "add", "autohide", "com.apple.dock:magnification", "com.apple.dock:autohide")
-	for _, want := range []string{`isn't a setting's name`, "com.apple.dock:magnification: it isn't set on this Mac: set it first, then add it"} {
+	for _, want := range []string{`isn't a setting's name`, "com.apple.dock:magnification failed couldn't declare it: it isn't set on this Mac: set it first, then add it"} {
 		if !strings.Contains(out+errOut, want) {
 			t.Errorf("kit defaults add printed\n%s%s\nwant it saying %q", out, errOut, want)
 		}
@@ -173,5 +173,33 @@ func TestAddRefusesWhatIsntSetAlone(t *testing.T) {
 	}
 	if got := w.readSection(t, "laptop", "macos settings"); got != "com.apple.dock autohide -bool true\n" {
 		t.Errorf("[macos settings] = %q; want autohide alone declared", got)
+	}
+}
+
+// kit why of another kind's name that reads as a setting's, as power's
+// charger:sleep, a domain the Mac hasn't, says it's neither declared nor
+// installed: defaults export prints an empty dict for such a domain.
+func TestWhyOfANameInADomainTheMacHasnt(t *testing.T) {
+	w := macosWorld(t, "<key>tilesize</key><integer>60</integer>")
+	w.exports("charger", "")
+	out, errOut, code := w.run(t, "why", "charger:sleep")
+	if want := "kit: charger:sleep isn't declared for any Mac, nor installed here\n"; out != "" || errOut != want || code != 0 {
+		t.Errorf("kit why charger:sleep printed %q, %q, exit %d; want %q", out, errOut, code, want)
+	}
+}
+
+// With kit prefs on, kit why never points a key it keeps at kit defaults
+// add, and adding it is refused, naming its [prefs keys] line.
+func TestAKeyKitPrefsKeepsIsntAdded(t *testing.T) {
+	w := macosWorld(t, "<key>tilesize</key><integer>60</integer>")
+	w.writeSection(t, "laptop", "features", "prefs\n")
+	w.writeSection(t, "laptop", "prefs keys", "com.apple.finder FXPreferredViewStyle --restart Finder\n")
+	w.exports("com.apple.finder", "<key>FXPreferredViewStyle</key><string>icnv</string>")
+	if out, _, _ := w.run(t, "why", "com.apple.finder:FXPreferredViewStyle"); strings.Contains(out, "kit defaults add") {
+		t.Errorf("kit why printed\n%s\nwant no kit defaults add", out)
+	}
+	out, errOut, code := w.run(t, "defaults", "add", "com.apple.finder:FXPreferredViewStyle")
+	if code == 0 || !strings.Contains(out+errOut, "couldn't declare it: kit prefs keeps it, by its [prefs keys] line") || ran(w, "defaults write") {
+		t.Errorf("kit defaults add printed\n%s%s exit %d, ran %q; want it refused, nothing written", out, errOut, code, w.fake.Calls())
 	}
 }
