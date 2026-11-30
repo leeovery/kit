@@ -26,7 +26,7 @@ var never = map[int]map[string][]string{
 			"*TransitionComplete", "*DidMigrate", "*Migration", "HasDisplayed*", "*Cache", "*History",
 		},
 		"NSGlobalDomain": {
-			"AKLastLocale", "CFKAL", "CFZKL", "NSBXY", "NSTAB", "NavPanelFileListModeFor*", "com.apple.finder.SyncExtensions",
+			"CFKAL", "CFZKL", "NSBXY", "NSTAB", "NavPanelFileListModeFor*", "com.apple.finder.SyncExtensions",
 		},
 		"com.apple.AppleMultitouchTrackpad":                  {"UserPreferences"},
 		"com.apple.driver.AppleBluetoothMultitouch.trackpad": {"UserPreferences"},

@@ -81,14 +81,21 @@ func readKeys(domain, options string) (Keys, error) {
 
 // keyed are the domains kept by their keys, as kit-config declares them,
 // but those [prefs deny] leaves out.
-func (p *Prefs) keyed() []Keys {
-	return slices.DeleteFunc(slices.Clone(p.Lists.Keys), func(k Keys) bool { return matches(k.Domain, p.Lists.Deny) })
+func (l Lists) keyed() []Keys {
+	return slices.DeleteFunc(slices.Clone(l.Keys), func(k Keys) bool { return matches(k.Domain, l.Deny) })
+}
+
+// Keeps reports whether a [prefs keys] line keeps key, of domain, as
+// capture saves and restore merges back: one of a domain [prefs deny]
+// leaves out isn't kept.
+func (l Lists) Keeps(domain, key string) bool {
+	return slices.ContainsFunc(l.keyed(), func(k Keys) bool { return k.Domain == domain && slices.Contains(k.Keys, key) })
 }
 
 // keyedBy are the domains kept by their keys (keyed), by domain.
 func (p *Prefs) keyedBy() map[string]Keys {
 	by := map[string]Keys{}
-	for _, k := range p.keyed() {
+	for _, k := range p.Lists.keyed() {
 		by[k.Domain] = k
 	}
 	return by
@@ -119,7 +126,7 @@ func (p *Prefs) allStored(stored, storedKeyed, bound []string) (whole []string, 
 			whole = append(whole, d)
 		}
 	}
-	for _, k := range p.keyed() {
+	for _, k := range p.Lists.keyed() {
 		if slices.Contains(storedKeyed, k.Domain) && !matches(k.Domain, bound) {
 			keyed = append(keyed, k)
 		}
@@ -162,7 +169,7 @@ func (k Keys) picked(m map[string]any) ([]byte, error) {
 // protected.
 func (p *Prefs) captureKeys(ctx context.Context, report *Report, dir string, protected map[string]bool, held map[string]KeysHeld) (keep map[string]bool, released []string) {
 	keep = map[string]bool{}
-	for _, k := range p.keyed() {
+	for _, k := range p.Lists.keyed() {
 		kh, isHeld := held[k.Domain]
 		if protected[k.Domain] && !isHeld {
 			keep[k.Domain] = true

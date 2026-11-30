@@ -25,7 +25,7 @@ type mac struct {
 
 func newMac(t *testing.T) *mac {
 	m := &mac{t: t, fake: runnertest.New(t), state: t.TempDir()}
-	m.d = defaults.New(m.fake, m.state)
+	m.d = defaults.New(m.fake, m.state, nil)
 	for _, domain := range defaults.Watched {
 		m.set(domain, "")
 	}
@@ -170,7 +170,7 @@ func TestThisHostsAndTheSystemsSettings(t *testing.T) {
 }
 
 func TestDeclaredValuesRead(t *testing.T) {
-	d := defaults.New(runnertest.New(t), t.TempDir())
+	d := defaults.New(runnertest.New(t), t.TempDir(), nil)
 	for _, value := range []string{"-bool maybe", "-int sixty", `-dict-add "<integer>sixty</integer>"`, "<foo/>", "'<dict><key>a</key><bar/></dict>'", "<date>2026-01-01T00:00:00.5Z</date>", "<array><string>a</string><strng>b</strng></array>", "<data>QUJD!!</data>", "<date>2026-01-01Z</date>"} {
 		list := config.List{Entries: []config.Entry{{Name: "com.apple.dock:x:y", Value: value, Scope: "shared", Line: 2}}}
 		if !strings.HasPrefix(value, "-dict-add") {
@@ -186,7 +186,7 @@ func TestDeclaredValuesRead(t *testing.T) {
 // with an offset, +00:00 too, or finer than the second, it can't parse, as
 // macOS's own defaults showed, so a line holding one is refused.
 func TestADateDefaultsWriteTakes(t *testing.T) {
-	d := defaults.New(runnertest.New(t), t.TempDir())
+	d := defaults.New(runnertest.New(t), t.TempDir(), nil)
 	for value, want := range map[string]string{
 		"<date>2026-01-01T00:00:00Z</date>":      "",
 		"<date>2026-01-01T00:00:00+01:00</date>": `"2026-01-01T00:00:00+01:00" isn't a date`,
@@ -280,6 +280,7 @@ func TestMacOSsOwnBookkeepingIsNoise(t *testing.T) {
 		{"the folder an open or save panel last showed", "NSGlobalDomain", "NSOSPLastRootDirectory", "AppleShowAllExtensions"},
 		{"the microphone and camera item", "com.apple.controlcenter", "NSStatusItem VisibleCC AudioVideoModule", "NSStatusItem Visible Bluetooth"},
 		{"live activities", "com.apple.controlcenter", "LiveActivityState", "NSStatusItem Visible Bluetooth"},
+		{"the locale Apple's account last saw", "NSGlobalDomain", "AKLastLocale", "AppleShowAllExtensions"},
 	}
 	for _, c := range cases {
 		m := newMac(t)
@@ -357,5 +358,243 @@ func TestAnExportsStringsReadExactly(t *testing.T) {
 	m.set("com.apple.finder", "\n\t<key>FXPreferredViewStyle</key>\n\t<string>Nlsv</string>\n\t<key>Padded</key>\n\t<string>a</string>\n")
 	if got := m.items(list); len(got) != 1 || !strings.HasPrefix(got[0], "com.apple.finder:Padded") {
 		t.Errorf("items = %q; want Padded alone set otherwise", got)
+	}
+}
+
+// A declared setting set otherwise is judged against kit's record of its
+// value as kit last saw it declared: the Mac still so, its line has changed,
+// and applying sets it; the Mac changed since, by hand, it's diverged, left
+// to kit reconcile; with no such record, as a kit before it kept, diverged.
+func TestAChangedLineIsSetAndAChangedMacIsLeft(t *testing.T) {
+	const name = "com.apple.finder:FXPreferredViewStyle"
+	style := func(v string) string { return "<key>FXPreferredViewStyle</key><string>" + v + "</string>" }
+	cases := []struct {
+		name string
+		// record, when given, is kit's record before the look; else kit
+		// first sees the Mac with list view as declared.
+		record, mac, declared string
+		want                  []string
+	}{
+		{"the line changed, the Mac as kit last saw it", "", "Nlsv", "icnv", []string{name + ` changed set to "Nlsv" install`}},
+		{"the Mac changed by hand", "", "clmv", "Nlsv", []string{name + ` diverged set to "clmv"`}},
+		{"both changed", "", "clmv", "icnv", []string{name + ` diverged set to "clmv"`}},
+		{"the Mac's setting removed by hand", "", "", "icnv", []string{name + " diverged not set: macOS's default"}},
+		{"no record of the value seen", `{"seen": {"` + name + `": true}}`, "Nlsv", "icnv", []string{name + ` diverged set to "Nlsv"`}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			m := newMac(t)
+			if c.record != "" {
+				if err := os.WriteFile(filepath.Join(m.state, "settings.json"), []byte(c.record), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				m.set("com.apple.finder", style("Nlsv"))
+				if got := m.items(m.declare(name, "-string Nlsv")); len(got) != 0 {
+					t.Fatalf("first look = %q; want none, as declared", got)
+				}
+			}
+			body := ""
+			if c.mac != "" {
+				body = style(c.mac)
+			}
+			m.set("com.apple.finder", body)
+			if got := m.items(m.declare(name, "-string "+c.declared)); !slices.Equal(got, c.want) {
+				t.Errorf("items = %q, want %q", got, c.want)
+			}
+		})
+	}
+}
+
+// Once applying sets a changed line's value, kit's record follows it: the
+// Mac changed by hand after that is diverged.
+func TestTheRecordFollowsTheValueApplied(t *testing.T) {
+	const name = "com.apple.dock:tilesize"
+	m := newMac(t)
+	m.set("com.apple.dock", "<key>tilesize</key><integer>60</integer>")
+	m.items(m.declare(name, "-int 60"))
+	list := m.declare(name, "-int 64")
+	if got, want := m.items(list), []string{name + " changed set to 60 install"}; !slices.Equal(got, want) {
+		t.Fatalf("line changed, items = %q, want %q", got, want)
+	}
+	m.set("com.apple.dock", "<key>tilesize</key><integer>64</integer>")
+	if got := m.items(list); len(got) != 0 {
+		t.Fatalf("applied, items = %q; want none", got)
+	}
+	m.set("com.apple.dock", "<key>tilesize</key><integer>60</integer>")
+	if got, want := m.items(list), []string{name + " diverged set to 60"}; !slices.Equal(got, want) {
+		t.Errorf("changed by hand, items = %q, want %q", got, want)
+	}
+}
+
+// A watched setting set before kit took its domain's values, unchanged
+// since, isn't listed as installed, yet is found set when named, so adding
+// it declares it as the Mac has it: unset, or not a setting's name, as a
+// package's, it isn't found, and nothing fails.
+func TestASettingSetBeforeKitWatchedIsFoundWhenNamed(t *testing.T) {
+	const name = "com.apple.WindowManager:StandardHideWidgets"
+	m := newMac(t)
+	m.set("com.apple.WindowManager", "<key>StandardHideWidgets</key><true/>")
+	list := m.declare()
+	if got := m.items(list); len(got) != 0 {
+		t.Fatalf("first look = %q; want the values taken, nothing changed", got)
+	}
+	found, err := kind.InstalledOf(t.Context(), m.d, []string{name, "com.apple.WindowManager:HideDesktop"})
+	if err != nil || len(found) != 1 || found[0].Name != name {
+		t.Errorf("InstalledOf() = %+v, %v; want %s alone", found, err, name)
+	}
+	if v, err := m.d.Value(t.Context(), name); err != nil || v != "-bool true" {
+		t.Errorf("Value() = %q, %v", v, err)
+	}
+	for _, other := range []string{"ripgrep", "~/.zshrc"} {
+		if found, err := kind.InstalledOf(t.Context(), m.d, []string{other}); err != nil || len(found) != 0 {
+			t.Errorf("InstalledOf(%s) = %+v, %v; want nothing found, no error", other, found, err)
+		}
+	}
+}
+
+// Installing a setting that isn't declared, as adding one the Mac hasn't
+// asks for, writes nothing and says why: not a setting's name; kept by kit
+// prefs; an entry of a dict, which kit adds whole; or not set on this Mac.
+func TestInstallingAnUndeclaredSettingSaysWhy(t *testing.T) {
+	cases := []struct{ name, want string }{
+		{"StandardHideWidgets", `couldn't declare it: "StandardHideWidgets" isn't a setting's name: a domain, a colon and a key`},
+		{"com.apple.finder:FXPreferredViewStyle", "couldn't declare it: kit prefs keeps it, by its [prefs keys] line"},
+		{"com.apple.symbolichotkeys:AppleSymbolicHotKeys:64", "couldn't declare it: kit adds a dictionary whole: add com.apple.symbolichotkeys:AppleSymbolicHotKeys"},
+		{"com.apple.WindowManager:HideDesktop", "couldn't declare it: it isn't set on this Mac: set it first, then add it"},
+	}
+	for _, c := range cases {
+		m := newMac(t)
+		m.d = defaults.New(m.fake, m.state, func(domain, key string) bool {
+			return domain == "com.apple.finder" && key == "FXPreferredViewStyle"
+		})
+		m.set("com.apple.symbolichotkeys", "<key>AppleSymbolicHotKeys</key><dict><key>60</key><dict/></dict>")
+		m.declare()
+		if err := m.d.Install(t.Context(), []string{c.name}); err == nil || err.Error() != c.want {
+			t.Errorf("Install(%s) = %v; want %q", c.name, err, c.want)
+		}
+		if calls := strings.Join(m.fake.Calls(), "\n"); strings.Contains(calls, "defaults write") {
+			t.Errorf("Install(%s) ran\n%s\nwant nothing written", c.name, calls)
+		}
+	}
+}
+
+// A write to a line kit has never seen as declared that doesn't stick, as
+// the Dock keeps its size within bounds, is still changed, for applying to
+// try again: never diverged, as if the person changed it.
+func TestAWriteThatDoesntStickIsntThePersons(t *testing.T) {
+	const name = "com.apple.dock:tilesize"
+	m := newMac(t)
+	m.set("com.apple.dock", "<key>tilesize</key><integer>48</integer>")
+	list := m.declare(name, "-int 600")
+	m.fake.On("defaults", "write", "com.apple.dock", "tilesize", "-int", "600")
+	m.fake.On("killall", "Dock")
+	if err := m.d.Install(t.Context(), []string{name}); err != nil {
+		t.Fatal(err)
+	}
+	m.set("com.apple.dock", "<key>tilesize</key><integer>128</integer>")
+	if got, want := m.items(list), []string{name + " changed set to 128 install"}; !slices.Equal(got, want) {
+		t.Errorf("items = %q, want %q", got, want)
+	}
+}
+
+// Removing a setting forgets kit saw it as declared: declared again, it's
+// set by applying, not diverged.
+func TestARemovedSettingDeclaredAgainIsSet(t *testing.T) {
+	const name = "com.apple.dock:autohide"
+	m := newMac(t)
+	m.set("com.apple.dock", "<key>autohide</key><true/>")
+	m.items(m.declare(name, "-bool true"))
+	m.fake.On("defaults", "delete", "com.apple.dock", "autohide")
+	m.fake.On("killall", "Dock")
+	if err := m.d.Remove(t.Context(), []string{name}); err != nil {
+		t.Fatal(err)
+	}
+	m.set("com.apple.dock", "")
+	if got, want := m.items(m.declare(name, "-bool true")), []string{name + " missing install"}; !slices.Equal(got, want) {
+		t.Errorf("declared again, items = %q, want %q", got, want)
+	}
+}
+
+// Named, a key kit prefs keeps, or a setting of a domain the Mac hasn't
+// (defaults export prints an empty dict for it, as macOS's does), isn't
+// found.
+func TestKeptKeysAndMissingDomainsArentFoundWhenNamed(t *testing.T) {
+	m := newMac(t)
+	m.d = defaults.New(m.fake, m.state, func(domain, key string) bool {
+		return domain == "com.apple.finder" && key == "FXPreferredViewStyle"
+	})
+	m.set("com.apple.finder", "<key>FXPreferredViewStyle</key><string>icnv</string>")
+	m.set("charger", "")
+	m.declare()
+	found, err := kind.InstalledOf(t.Context(), m.d, []string{"com.apple.finder:FXPreferredViewStyle", "charger:sleep"})
+	if err != nil || len(found) != 0 {
+		t.Errorf("InstalledOf() = %+v, %v; want nothing found", found, err)
+	}
+}
+
+// A value kit writes counts as seen declared, with no look after, as
+// reconcile's putting back has none: the Mac changed back by hand to the
+// old line's value afterwards is diverged, never overwritten.
+func TestAWriteCountsAsSeen(t *testing.T) {
+	const name = "com.apple.dock:tilesize"
+	m := newMac(t)
+	m.set("com.apple.dock", "<key>tilesize</key><integer>60</integer>")
+	m.items(m.declare(name, "-int 60"))
+	list := m.declare(name, "-int 64")
+	m.fake.On("defaults", "write", "com.apple.dock", "tilesize", "-int", "64")
+	m.fake.On("killall", "Dock")
+	if err := m.d.Install(t.Context(), []string{name}); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := m.items(list), []string{name + " diverged set to 60"}; !slices.Equal(got, want) {
+		t.Errorf("changed back by hand, items = %q, want %q", got, want)
+	}
+}
+
+// A wait looks at what's set while the kind's step compares: the two never
+// race.
+func TestLookingWhileComparingIsSafe(t *testing.T) {
+	m := newMac(t)
+	list := m.declare("com.apple.dock:tilesize", "-int 60")
+	m.set("com.apple.dock", "<key>tilesize</key><integer>48</integer>")
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for range 20 {
+			_, _ = m.d.Installed(t.Context())
+		}
+	}()
+	for range 20 {
+		kind.Compare(t.Context(), m.d, list)
+	}
+	<-done
+}
+
+// A key a [prefs keys] line keeps is kit prefs': never shown as a new,
+// changed or removed setting, its value kept for when no line does; this
+// host's copy of the domain, which kit prefs doesn't keep, still shows.
+func TestKeysKitPrefsKeepsArentSettings(t *testing.T) {
+	m := newMac(t)
+	m.d = defaults.New(m.fake, m.state, func(domain, key string) bool {
+		return domain == "com.apple.finder" && key == "FXPreferredViewStyle"
+	})
+	m.set("com.apple.finder", "<key>FXPreferredViewStyle</key><string>Nlsv</string>")
+	if err := os.WriteFile(filepath.Join(m.state, "settings.json"), []byte(`{"domains": {"com.apple.finder": true, "currentHost:com.apple.finder": true}, "baseline": {"com.apple.finder:FXPreferredViewStyle": "<string>Nlsv</string>"}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	m.set("com.apple.finder", "<key>FXPreferredViewStyle</key><string>icnv</string><key>ShowPathbar</key><true/>")
+	m.set("currentHost:com.apple.finder", "<key>FXPreferredViewStyle</key><string>icnv</string>")
+	list := m.declare("currentHost:com.apple.finder:Other", "-bool true")
+	want := []string{"currentHost:com.apple.finder:Other missing install", "com.apple.finder:ShowPathbar extra", "currentHost:com.apple.finder:FXPreferredViewStyle extra"}
+	if got := m.items(list); !slices.Equal(got, want) {
+		t.Errorf("items = %q, want %q", got, want)
+	}
+	m.set("com.apple.finder", "<key>ShowPathbar</key><true/>")
+	if got := m.items(list); slices.ContainsFunc(got, func(it string) bool { return strings.HasPrefix(it, "com.apple.finder:FXPreferredViewStyle") }) {
+		t.Errorf("removed, items = %q; want the kept key left out", got)
+	}
+	if rec := m.record(); rec.Baseline["com.apple.finder:FXPreferredViewStyle"] != "<string>Nlsv</string>" {
+		t.Errorf("record = %+v; want the kept key's value kept", rec)
 	}
 }

@@ -27,7 +27,7 @@ kit power add charger:sleep --shared
 kit git-config add pull.rebase
 ```
 
-Each lands in its own section, in sorted order, then kit commits and pushes kit-config. The
+Each lands in its own section, sorted, then kit commits and pushes kit-config. The
 power setting goes in `shared/declarations`:
 
 ```text
@@ -44,8 +44,8 @@ pull.rebase true
 
 ## What happens
 
-- **`kit apply` sets what's missing.** On a new Mac, or for a line you wrote by hand, kit writes
-  the declared value.
+- **`kit apply` sets what you declared.** kit writes each line you add, on a new Mac too, and
+  each macOS settings line you change.
 - **You see the change at once.** After kit changes a setting, it restarts what
   shows it, such as the Dock, Finder, Control Center or the menu bar, and reloads keyboard shortcuts.
 - **A change by hand is never undone behind your back.** If a declared setting changes on the
@@ -113,7 +113,7 @@ git is different: every global setting that kit-config doesn't declare shows up.
 | `remove --shared` | Needed to remove a shared line |
 | `kit reconcile` | Settles what changed by hand |
 
-A power source is `charger`, `battery`, `all` or `ups`. Each command takes `--json`, and
+A power source is `charger`, `battery`, `all` or `ups`. Each command takes `--json`;
 `--help` says what it needs and what it changes.
 
 ## Related
