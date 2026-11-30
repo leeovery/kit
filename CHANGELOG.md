@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.4] - 2026-11-30
+
+Your own checks and jobs now run from the folder of the declarations file that declares them, and `kit status` flags paths that point into another Mac's folder.
+
+💥 Breaking
+- Your own checks, hourly jobs and nightly jobs now run from the folder of the declarations file that declares them, not kit's own directory — relative paths in those commands now resolve there, so rewrite any that relied on the old location.
+
+✨ Added
+- `kit status` flags a check or job whose command names a path in another Mac's folder — it says what to write instead, or where to copy the file first.
+
+🔧 Changed
+- A missing script in a check or job is now reported with its folder, as in `laptop/jobs/go-cache isn't there`, so it's clear where kit looked.
+- `kit check add`, `kit hourly add` and `kit nightly add` help now explains where the command runs from.
+
 ## [0.6.3] - 2026-11-29
 
 🔧 Changed
