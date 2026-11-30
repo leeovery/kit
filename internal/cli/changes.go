@@ -350,14 +350,32 @@ func outOf(moved []string) string {
 // installed reports whether name, as given, is among what k finds
 // installed: nothing is, while k's program isn't.
 func installed(ctx context.Context, k kind.Kind, name string) (bool, error) {
-	all, err := kind.InstalledOf(ctx, k, []string{name})
-	if errors.Is(err, runner.ErrNotFound) {
-		return false, nil
+	isIn, _, err := lookUp(ctx, k, name)
+	return isIn, err
+}
+
+// lookUp reports whether name, as given, is among what k finds installed,
+// and whether k lists it, so that kit reconcile offers it: one found only
+// when named (kind.Misser), as a setting unchanged since kit began
+// watching, isn't drift.
+func lookUp(ctx context.Context, k kind.Kind, name string) (isIn, listed bool, err error) {
+	has := func(all []kind.Installed) bool {
+		return slices.ContainsFunc(all, func(it kind.Installed) bool { return it.Name == name })
 	}
-	if err != nil {
-		return false, err
+	all, err := k.Installed(ctx)
+	if err == nil && has(all) {
+		return true, true, nil
 	}
-	return slices.ContainsFunc(all, func(it kind.Installed) bool { return it.Name == name }), nil
+	if err == nil {
+		all, err = kind.WithMissed(ctx, k, all, []string{name})
+	}
+	switch {
+	case errors.Is(err, runner.ErrNotFound):
+		return false, false, nil
+	case err != nil:
+		return false, false, err
+	}
+	return has(all), false, nil
 }
 
 // commitMessage says what a change was, for which Mac, and why.

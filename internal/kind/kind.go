@@ -1402,13 +1402,13 @@ func InstalledOf(ctx context.Context, k Kind, names []string) ([]Installed, erro
 	if err != nil {
 		return nil, err
 	}
-	return withMissed(ctx, k, installed, names)
+	return WithMissed(ctx, k, installed, names)
 }
 
-// withMissed is installed, what k lists, with those of names it lacks that
+// WithMissed is installed, what k lists, with those of names it lacks that
 // k, when it can miss what's installed (Misser), finds are installed after
 // all.
-func withMissed(ctx context.Context, k Kind, installed []Installed, names []string) ([]Installed, error) {
+func WithMissed(ctx context.Context, k Kind, installed []Installed, names []string) ([]Installed, error) {
 	m, ok := k.(Misser)
 	if !ok {
 		return installed, nil
@@ -1589,7 +1589,7 @@ func compare(ctx context.Context, k Kind, declared config.List) comparison {
 	case err != nil:
 		return comparison{res: failed(k, err)}
 	}
-	if installed, err = withMissed(ctx, k, installed, declared.On()); err != nil {
+	if installed, err = WithMissed(ctx, k, installed, declared.On()); err != nil {
 		return comparison{res: failed(k, err)}
 	}
 	key := KeyOf(k)

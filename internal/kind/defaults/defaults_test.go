@@ -429,8 +429,8 @@ func TestTheRecordFollowsTheValueApplied(t *testing.T) {
 
 // A watched setting set before kit took its domain's values, unchanged
 // since, isn't listed as installed, yet is found set when named, so adding
-// it declares it as the Mac has it: unset, or not a setting's name, it
-// isn't.
+// it declares it as the Mac has it: unset, or not a setting's name, as a
+// package's, it isn't found, and nothing fails.
 func TestASettingSetBeforeKitWatchedIsFoundWhenNamed(t *testing.T) {
 	const name = "com.apple.WindowManager:StandardHideWidgets"
 	m := newMac(t)
@@ -446,9 +446,66 @@ func TestASettingSetBeforeKitWatchedIsFoundWhenNamed(t *testing.T) {
 	if v, err := m.d.Value(t.Context(), name); err != nil || v != "-bool true" {
 		t.Errorf("Value() = %q, %v", v, err)
 	}
-	if _, err := kind.InstalledOf(t.Context(), m.d, []string{"StandardHideWidgets"}); err == nil || !strings.Contains(err.Error(), "isn't a setting's name") {
-		t.Errorf("InstalledOf(a key alone) error = %v; want it refused", err)
+	for _, other := range []string{"ripgrep", "~/.zshrc"} {
+		if found, err := kind.InstalledOf(t.Context(), m.d, []string{other}); err != nil || len(found) != 0 {
+			t.Errorf("InstalledOf(%s) = %+v, %v; want nothing found, no error", other, found, err)
+		}
 	}
+}
+
+// Installing a setting that isn't declared, as adding one the Mac hasn't
+// asks for, writes nothing and says why, each alone: not a setting's name,
+// or not set on this Mac.
+func TestInstallingAnUndeclaredSettingSaysWhy(t *testing.T) {
+	m := newMac(t)
+	m.declare()
+	err := m.d.Install(t.Context(), []string{"StandardHideWidgets", "com.apple.WindowManager:HideDesktop"})
+	for _, want := range []string{`couldn't declare it: "StandardHideWidgets" isn't a setting's name`, "couldn't declare com.apple.WindowManager:HideDesktop: it isn't set on this Mac: set it first, then add it"} {
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("Install() = %v; want it saying %q", err, want)
+		}
+	}
+	if calls := strings.Join(m.fake.Calls(), "\n"); strings.Contains(calls, "defaults write") {
+		t.Errorf("ran\n%s\nwant nothing written", calls)
+	}
+}
+
+// A value kit writes counts as seen declared, with no look after, as
+// reconcile's putting back has none: the Mac changed back by hand to the
+// old line's value afterwards is diverged, never overwritten.
+func TestAWriteCountsAsSeen(t *testing.T) {
+	const name = "com.apple.dock:tilesize"
+	m := newMac(t)
+	m.set("com.apple.dock", "<key>tilesize</key><integer>60</integer>")
+	m.items(m.declare(name, "-int 60"))
+	list := m.declare(name, "-int 64")
+	m.fake.On("defaults", "write", "com.apple.dock", "tilesize", "-int", "64")
+	m.fake.On("killall", "Dock")
+	if err := m.d.Install(t.Context(), []string{name}); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := m.items(list), []string{name + " diverged set to 60"}; !slices.Equal(got, want) {
+		t.Errorf("changed back by hand, items = %q, want %q", got, want)
+	}
+}
+
+// A wait looks at what's set while the kind's step compares: the two never
+// race.
+func TestLookingWhileComparingIsSafe(t *testing.T) {
+	m := newMac(t)
+	list := m.declare("com.apple.dock:tilesize", "-int 60")
+	m.set("com.apple.dock", "<key>tilesize</key><integer>48</integer>")
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for range 20 {
+			_, _ = m.d.Installed(t.Context())
+		}
+	}()
+	for range 20 {
+		kind.Compare(t.Context(), m.d, list)
+	}
+	<-done
 }
 
 // A key a [prefs keys] line keeps is kit prefs': never shown as a new,

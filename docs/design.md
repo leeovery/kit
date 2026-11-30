@@ -106,7 +106,8 @@ those comments, as nothing written by hand goes without being asked.
   declared (a new Mac, a new line) is missing when unset, or changed when set otherwise;
   applying sets either, and reconcile can adopt a changed one instead (as for power
   settings, and any kind whose things carry a value). The record keeps, with each, the
-  value kit last saw it with as declared (`seen_as`): set otherwise while the Mac still has
+  value kit last saw it with as declared, or last wrote as declared (`seen_as`, so a write
+  no look follows, as reconcile's, still counts): set otherwise while the Mac still has
   that value, the line has changed in the config, not the Mac, so it's changed, and applying
   sets the new value; the Mac set otherwise than that too, or unset, it's diverged. With no
   such value kept, as from a kit before it, it's diverged till kit next sees it as declared.
@@ -122,7 +123,10 @@ those comments, as nothing written by hand goes without being asked.
   removed: reconcile's `--adopt` accepts it gone, kit forgetting its value and declaring
   nothing, or `--revert` puts it back. `kit defaults add` reads the named setting's value on
   the Mac directly (the kind's `Missed`), so a setting set before kit took its domain's
-  values, and unchanged since, which isn't extra, is declared as it's set all the same.
+  values, and unchanged since, which isn't extra, is declared as it's set all the same;
+  `kit why` of one points at `kit defaults add`, as reconcile has no item for it. A name
+  that isn't a setting's isn't found, so any kind's look for a name (`kit why`) goes on; add
+  refuses it, and a setting this Mac hasn't set, alone, saying so.
 - **A kind's program:** while it isn't installed, a kind in the run is deferred, saying what
   it needs, or, with nothing declared, fine.
   Where a kind's command comes from isn't kit's to know: while kit applies (not `kit

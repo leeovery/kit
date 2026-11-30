@@ -22,6 +22,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/leeovery/kit/internal/config"
 	"github.com/leeovery/kit/internal/kind"
@@ -115,8 +116,10 @@ type Defaults struct {
 	// declared are the declared values, by name.
 	declared map[string]declaredValue
 	// diverged are the declared settings changed on the Mac since kit saw
-	// them as declared, as its last look found them.
+	// them as declared, as its last look found them, under mu: a wait
+	// looks while the kind's step compares.
 	diverged map[string]bool
+	mu       sync.Mutex
 	// prefsKeeps reports whether kit prefs keeps a key of a domain, as a
 	// [prefs keys] line does: nil for none.
 	prefsKeeps func(domain, key string) bool
@@ -169,7 +172,11 @@ func (d *Defaults) Verb() string { return "set" }
 // kit last saw it so. One never seen so (a new Mac, a newly declared line),
 // or whose line has changed while the Mac kept what kit last saw declared,
 // is set as declared by applying.
-func (d *Defaults) Diverges(name string) bool { return d.diverged[name] }
+func (d *Defaults) Diverges(name string) bool {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.diverged[name]
+}
 
 // Values reads each setting's declared value.
 func (d *Defaults) Values(list config.List) (config.List, error) {
@@ -333,18 +340,21 @@ func (d *Defaults) Installed(ctx context.Context) ([]kind.Installed, error) {
 		if rec.Baseline == nil {
 			rec.Baseline = map[string]string{}
 		}
-		d.diverged = map[string]bool{}
+		diverged := map[string]bool{}
 		for _, name := range slices.Sorted(maps.Keys(d.declared)) {
 			dv := d.declared[name]
 			v, set := l.actual(dv.setting)
 			if set && plist.Equal(v, dv.value) {
 				rec.Seen[name], rec.SeenAs[name] = true, plist.XML(v)
 			}
-			d.diverged[name] = rec.Seen[name] && (!set || !asSeen(v, rec.SeenAs[name]))
+			diverged[name] = rec.Seen[name] && (!set || !asSeen(v, rec.SeenAs[name]))
 			if set || rec.Seen[name] {
 				out = append(out, kind.Installed{Name: name, Explicit: true})
 			}
 		}
+		d.mu.Lock()
+		d.diverged = diverged
+		d.mu.Unlock()
 		out = append(out, d.changed(l, rec)...)
 	})
 	return out, err
@@ -384,10 +394,10 @@ func (d *Defaults) settingsOf(id string, m map[string]any) map[config.Setting]an
 	}
 	out := map[config.Setting]any{}
 	for key, v := range m {
-		at := config.Setting{CurrentHost: s.CurrentHost, Domain: s.Domain, Key: key}
-		if isNoise(s.Domain, key) || d.keptByPrefs(at.Name()) {
+		if isNoise(s.Domain, key) || d.keeps(s.CurrentHost, s.Domain, key) {
 			continue
 		}
+		at := config.Setting{CurrentHost: s.CurrentHost, Domain: s.Domain, Key: key}
 		if entries, ok := v.(map[string]any); ok && byEntry[key] {
 			for entry, ev := range entries {
 				at.Entry = entry
@@ -477,14 +487,16 @@ func isNoiseSetting(name string) bool {
 	return err == nil && isNoise(s.Domain, firstKey(s.Key))
 }
 
-// keptByPrefs reports whether kit prefs keeps the setting name, as a
-// [prefs keys] line does, which names a domain, never this host's copy.
+// keptByPrefs reports whether kit prefs keeps the setting name (keeps).
 func (d *Defaults) keptByPrefs(name string) bool {
-	if d.prefsKeeps == nil {
-		return false
-	}
 	s, err := config.ParseSetting(name)
-	return err == nil && !s.CurrentHost && d.prefsKeeps(s.Domain, firstKey(s.Key))
+	return err == nil && d.keeps(s.CurrentHost, s.Domain, firstKey(s.Key))
+}
+
+// keeps reports whether kit prefs keeps key, of domain, as a [prefs keys]
+// line does, which names a domain, never this host's copy.
+func (d *Defaults) keeps(currentHost bool, domain, key string) bool {
+	return d.prefsKeeps != nil && !currentHost && d.prefsKeeps(domain, key)
 }
 
 // firstKey is a setting's key, without a dict entry's key after it.
@@ -577,7 +589,8 @@ func (d *Defaults) Missed(ctx context.Context, names []string) ([]kind.Installed
 		}
 		s, err := d.settingNamed(name)
 		if err != nil {
-			return nil, err
+			// Not a setting's name, as a package's, so not a setting.
+			continue
 		}
 		_, set, err := d.valueOf(ctx, s)
 		if err != nil {
@@ -707,15 +720,17 @@ func (d *Defaults) defaults(ctx context.Context, s config.Setting, args ...strin
 	})
 }
 
-// Install writes each declared setting, then has the apps that read their
-// domains take them up.
+// Install writes each declared setting, kit seeing it as declared as it
+// writes it, then has the apps that read their domains take them up. An
+// undeclared one, which adding asks for only when the Mac hasn't it, isn't
+// written.
 func (d *Defaults) Install(ctx context.Context, names []string) error {
 	var errs []error
-	var domains []string
+	var domains, written []string
 	for _, name := range names {
 		dv, ok := d.declared[name]
 		if !ok {
-			errs = append(errs, fmt.Errorf("%s isn't declared", name))
+			errs = append(errs, notSet(name))
 			continue
 		}
 		args := slices.Concat([]string{"write", dv.setting.Domain, dv.setting.Key}, dv.words)
@@ -723,9 +738,31 @@ func (d *Defaults) Install(ctx context.Context, names []string) error {
 			errs = append(errs, fmt.Errorf("%s: %w", name, err))
 			continue
 		}
-		domains = append(domains, dv.setting.Domain)
+		domains, written = append(domains, dv.setting.Domain), append(written, name)
+	}
+	if len(written) > 0 {
+		errs = append(errs, state.Update(d.stateDir, recordName, func(rec *record) {
+			if rec.Seen == nil {
+				rec.Seen = map[string]bool{}
+			}
+			if rec.SeenAs == nil {
+				rec.SeenAs = map[string]string{}
+			}
+			for _, name := range written {
+				rec.Seen[name], rec.SeenAs[name] = true, plist.XML(d.declared[name].value)
+			}
+		}))
 	}
 	return errors.Join(append(errs, d.takeUp(ctx, domains))...)
+}
+
+// notSet says why name, not declared, can't be added: it isn't a setting's
+// name, or this Mac hasn't it set, so there's no value to declare.
+func notSet(name string) error {
+	if _, err := config.ParseSetting(name); err != nil {
+		return fmt.Errorf("couldn't declare it: %w", err)
+	}
+	return fmt.Errorf("couldn't declare %s: it isn't set on this Mac: set it first, then add it", name)
 }
 
 // Remove unsets each setting: macOS's default comes back.

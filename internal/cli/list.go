@@ -149,6 +149,9 @@ type why struct {
 	NeededBy   []string `json:"needed_by,omitempty"`
 	// knowsNeeds is whether the kind says what needs a thing.
 	knowsNeeds bool
+	// listed is whether the kind lists it installed, so kit reconcile
+	// offers it, rather than finding it only when named.
+	listed bool
 }
 
 func newWhyCommand(a *app) *cobra.Command {
@@ -199,16 +202,16 @@ func (a *app) why(ctx context.Context, r *run, name string) error {
 		}
 		// A kind the run doesn't check isn't looked after on this Mac, so
 		// nothing of it is looked for.
-		isIn := false
+		isIn, listed := false, false
 		if slices.Contains(r.kinds, kindName) {
-			if isIn, err = installed(ctx, k, name); err != nil {
+			if isIn, listed, err = lookUp(ctx, k, name); err != nil {
 				return err
 			}
 		}
 		if len(declared) == 0 && !isIn {
 			continue
 		}
-		w := why{Kind: kindName, Step: kinds.Label(k.Name()), Declared: declared, Installed: isIn}
+		w := why{Kind: kindName, Step: kinds.Label(k.Name()), Declared: declared, Installed: isIn, listed: listed}
 		w.ForThisMac = slices.ContainsFunc(declared, func(e config.Entry) bool {
 			return e.Scope == config.Shared || e.Scope == r.machine
 		})
@@ -259,8 +262,10 @@ func (a *app) why(ctx context.Context, r *run, name string) error {
 			fmt.Fprintf(&b, "  installed here, by kit apply's %s step\n", w.Step)
 		case w.ForThisMac:
 			fmt.Fprintf(&b, "  not installed here: kit apply installs it\n")
-		case w.Installed:
+		case w.Installed && w.listed:
 			fmt.Fprintf(&b, "  installed here, not declared for this Mac: kit reconcile %s\n", runner.Typed(w.Kind+":"+name))
+		case w.Installed:
+			fmt.Fprintf(&b, "  installed here, not declared for this Mac: kit %s add %s\n", w.Kind, runner.Typed(name))
 		default:
 			fmt.Fprintf(&b, "  not declared for this Mac, nor installed here\n")
 		}

@@ -132,3 +132,46 @@ func TestReconcileLeavesKeysKitPrefsKeeps(t *testing.T) {
 		t.Errorf("kit reconcile printed\n%s\nwant ShowPathbar offered, the kept view style not", out)
 	}
 }
+
+// kit why of a package or a file, with macOS settings declared, says it's
+// neither declared nor installed: no kind fails on a name not its own.
+func TestWhyOfANameThatIsntASetting(t *testing.T) {
+	w := macosWorld(t, "<key>tilesize</key><integer>60</integer>")
+	for _, name := range []string{"ripgrep", "~/.zshrc"} {
+		out, errOut, code := w.run(t, "why", name)
+		if want := "kit: " + name + " isn't declared for any Mac, nor installed here\n"; out != "" || errOut != want || code != 0 {
+			t.Errorf("kit why %s printed %q, %q, exit %d; want %q", name, out, errOut, code, want)
+		}
+	}
+}
+
+// kit why of a setting set before kit watched points at kit defaults add,
+// as kit reconcile has nothing to settle of it.
+func TestWhyOfASettingSetBeforeKitWatched(t *testing.T) {
+	w := macosWorld(t, "<key>tilesize</key><integer>60</integer>")
+	w.exports("com.apple.WindowManager", "<key>StandardHideWidgets</key><true/>")
+	w.run(t, "status")
+	out, _, _ := w.run(t, "why", "com.apple.WindowManager:StandardHideWidgets")
+	if !strings.Contains(out, "not declared for this Mac: kit defaults add com.apple.WindowManager:StandardHideWidgets\n") {
+		t.Errorf("kit why printed\n%s\nwant it pointing at kit defaults add", out)
+	}
+}
+
+// kit defaults add refuses a name that isn't a setting's, and one this Mac
+// hasn't set, each alone, saying why, and declares the rest.
+func TestAddRefusesWhatIsntSetAlone(t *testing.T) {
+	w := macosWorld(t, "<key>tilesize</key><integer>60</integer><key>autohide</key><true/>")
+	w.expectSync(t, []string{"laptop/declarations"}, "kit defaults add com.apple.dock:autohide (laptop)")
+	out, errOut, code := w.run(t, "defaults", "add", "autohide", "com.apple.dock:magnification", "com.apple.dock:autohide")
+	for _, want := range []string{`isn't a setting's name`, "com.apple.dock:magnification: it isn't set on this Mac: set it first, then add it"} {
+		if !strings.Contains(out+errOut, want) {
+			t.Errorf("kit defaults add printed\n%s%s\nwant it saying %q", out, errOut, want)
+		}
+	}
+	if code == 0 || ran(w, "defaults write") {
+		t.Errorf("kit defaults add exit %d, ran %q; want it failing, nothing written", code, w.fake.Calls())
+	}
+	if got := w.readSection(t, "laptop", "macos settings"); got != "com.apple.dock autohide -bool true\n" {
+		t.Errorf("[macos settings] = %q; want autohide alone declared", got)
+	}
+}

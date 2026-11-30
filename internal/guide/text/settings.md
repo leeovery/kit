@@ -73,8 +73,9 @@ the new value (`kit reconcile <id> --adopt`), or put back the declared one
 (`kit reconcile <id> --revert`).
 
 A defaults line changed in kit-config takes effect at the next `kit apply`
-while the Mac still has the value kit last set: kit sets the new one. If
-the Mac changed too, it's drift, as above.
+while the Mac still has the value kit last saw as declared: kit sets the
+new one. If the Mac changed too, it's drift, as above. Power and git
+settings don't do this: a changed line is drift there.
 
 A setting that needs an app installed, or a file in place, isn't promised
 either on a new Mac: what depends on another step is a step of your own,
