@@ -21,9 +21,10 @@ preflight = ['press check "$MINT_NEW_VERSION"']
 pre_tag = ['scripts/gates', 'press run prepare "$MINT_NEW_VERSION"']
 # Once the tag and the release are up: press run publish uploads the kept
 # binaries to the release and fills the Homebrew formula from
-# packaging/homebrew/kit.rb. mint only warns when it fails, so
-# press run publish <version>, run by hand, finishes the release.
-post_release = ['press run publish "$MINT_NEW_VERSION"']
+# packaging/homebrew/kit.rb; then this Mac upgrades to the release from
+# Homebrew. mint only warns when one fails, and stops at it: press run publish
+# <version>, run by hand, finishes the release.
+post_release = ['press run publish "$MINT_NEW_VERSION"', 'brew update && brew upgrade leeovery/tools/kit']
 
 [release]
 # Tracked churn that isn't user-facing release content, kept out of the release
