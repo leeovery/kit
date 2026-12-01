@@ -74,7 +74,8 @@ func lineWords(d kind.Descriptor, l copiedLine) kind.Words {
 // said in words: the values of the secrets ctx sets for it hidden.
 func ranLine(ctx context.Context, liner kind.Liner, line kind.CopiedLine, words kind.Words) check.Result {
 	if err := liner.Line(event.WithChanging(ctx), line); err != nil {
-		return check.Result{State: check.Failed, Reason: redact.Text(couldnt(words)+engine.Reason(err), runner.SecretValues(ctx)...)}
+		values := runner.SecretValues(ctx)
+		return check.Result{State: check.Failed, Reason: redact.Text(couldnt(words)+engine.Reason(runner.HideIn(err, values...)), values...)}
 	}
 	return check.Result{State: check.OK, Summary: words.Done}
 }

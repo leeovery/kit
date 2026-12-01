@@ -973,19 +973,26 @@ a repository on github.com, written exactly as `https://github.com/<owner>/<name
 `git@github.com:<owner>/<name>` or `ssh://git@github.com/<owner>/<name>`, with `.git` or
 without, that `gh` says is private, asked by its URL, whatever host `GH_HOST` names (`gh` not
 signed in, as it says by exiting 4, fails the check: "gh isn't signed in to GitHub: run gh auth
-login", or declare its token as a GH_TOKEN secret"). Anything else is unproven, named without
+login, or declare its token as a GH_TOKEN secret"). Anything else is unproven, named without
 who it signs in as, saying the three forms kit takes: another host, scheme, port, user or form, a
 path on this Mac, a helper's URL. With no remote it's pushed to or fetched from, it isn't public.
 
-Every gh command kit runs (this check, the GitHub extensions' kind, kit prefs' proof before a
-push, the person's own checks and jobs, the boot's and kit setup's) goes through the runner
+Every command kit runs whose command is gh itself (this check, the GitHub extensions' kind, kit
+prefs' proof before a push, the lines of the person's own checks and jobs, the boot's and kit
+setup's; not a script, or `sh -c`, that runs gh) goes through the runner
 `gh.Authed` wraps outermost in each run's (`cli`'s `commands`). It gives a gh command
 `GH_TOKEN` when kit-config declares that variable as a secret for the Mac, shared or its own: its
 value as `~/.secrets.zsh` holds it, read by the secret kind's own reader as each gh command
 starts, so one synced earlier in the run counts. The value is a secret of the command's context
-(`runner.WithSecretEnv`), hidden in the run's events and log, and `Authed` hides it in all the
-command gives back: each line as it's printed, its output (but a secret's, as `gh auth token`'s),
-and its error, an `ExitError`'s last line taken again from its redacted output. It wins over gh's
+(`runner.WithSecretEnv`), hidden in the run's events and log, and `Authed` hides its exact value
+(`runner.Hide`, no token-shaped pattern, so output such as an extension named `gh-token` still
+parses) in all the command gives back: each line as it's printed, its output (but one marked a
+secret, whose caller keeps it whole), and its error (`runner.HideIn`: an `ExitError` made again
+from its redacted output, so a value its last line's 200-character cut splits can't show its
+start). `event.Command`, and a kind's install and a copied line that fail, hide every secret of
+their context in an error the same way before saying it. The token must be able to read
+kit-config's repository, or the check and every push fail with "Could not resolve to a
+Repository". It wins over gh's
 own sign-in, so `gh auth`'s commands, which the boot and kit setup use to look after that
 sign-in, never get it. Not declared, or not synced yet, gh runs as before; a config, secrets
 section or line that won't read is the same, the step's log told why. No other program gets it:

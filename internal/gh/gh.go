@@ -6,11 +6,8 @@ package gh
 
 import (
 	"context"
-	"errors"
 	"path/filepath"
-	"strings"
 
-	"github.com/leeovery/kit/internal/redact"
 	"github.com/leeovery/kit/internal/runner"
 )
 
@@ -30,9 +27,10 @@ const SignedOutHint = "run gh auth login, or declare its token as a " + TokenVar
 type Token func(ctx context.Context) (value string, ok bool)
 
 // Authed returns r with each gh command run with token's value in
-// TokenVariable, set as a secret (runner.WithSecretEnv), and hidden in all
-// the command gives back: the lines it prints as it runs, its output (but
-// a secret's, as gh auth token's), and its error. gh auth's commands, which
+// TokenVariable, set as a secret (runner.WithSecretEnv), and its exact value
+// hidden in all the command gives back (runner.Hide): the lines it prints
+// as it runs, its output (but one marked a secret, whose caller keeps it
+// whole), and its error. gh auth's commands, which
 // look after gh's own sign-in, run without it, as the token would win over
 // that sign-in; so does every other program, and gh when token has none.
 func Authed(r runner.Runner, token Token) runner.Runner {
@@ -72,45 +70,12 @@ func (a authed) Run(ctx context.Context, cmd runner.Command) (runner.Result, err
 		return a.runner.Run(ctx, cmd)
 	}
 	if lines := cmd.Lines; lines != nil {
-		cmd.Lines = func(line string) { lines(redact.Text(line, value)) }
+		cmd.Lines = func(line string) { lines(runner.Hide(line, value)) }
 	}
 	res, err := a.runner.Run(ctx, cmd)
-	res.Stderr = []byte(redact.Text(string(res.Stderr), value))
+	res.Stderr = []byte(runner.Hide(string(res.Stderr), value))
 	if !cmd.Secret {
-		res.Stdout = []byte(redact.Text(string(res.Stdout), value))
+		res.Stdout = []byte(runner.Hide(string(res.Stdout), value))
 	}
-	return res, hide(err, value)
+	return res, runner.HideIn(err, value)
 }
-
-// hide is err with value hidden in it. An ExitError in it is copied, its
-// last line taken again from what it printed once that's hidden, so a value
-// cut short there can't show its start; an error wrapping one says its
-// copy's words, and finds the copy first (errors.As), the rest still in it.
-func hide(err error, value string) error {
-	if err == nil {
-		return nil
-	}
-	text := err.Error()
-	if exit, ok := errors.AsType[*runner.ExitError](err); ok {
-		hidden := runner.NewExitError(exit.Command, exit.Code, []byte(redact.Text(exit.FullStderr, value)))
-		if error(exit) == err {
-			return hidden
-		}
-		text = strings.ReplaceAll(text, exit.Error(), hidden.Error())
-		return hiddenError{text: redact.Text(text, value), errs: []error{hidden, err}}
-	}
-	if redacted := redact.Text(text, value); redacted != text {
-		return hiddenError{text: redacted, errs: []error{err}}
-	}
-	return err
-}
-
-// hiddenError is an error said with a secret hidden, wrapping what it
-// hides it in.
-type hiddenError struct {
-	text string
-	errs []error
-}
-
-func (e hiddenError) Error() string   { return e.text }
-func (e hiddenError) Unwrap() []error { return e.errs }

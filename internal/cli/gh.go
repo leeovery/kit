@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"sync"
 
 	"github.com/leeovery/kit/internal/config"
 	"github.com/leeovery/kit/internal/event"
@@ -16,13 +17,19 @@ import (
 // ~/.secrets.zsh holds for gh's variable, once kit-config declares that
 // secret for this Mac, in the shared file or its own. None before then, as
 // on a Mac kit's still setting up: gh signs in its own way. None, too, when
-// the config, its secrets or the file won't read, the run's log told why.
-func (a *app) ghToken(ctx context.Context) (string, bool) {
-	value, ok, err := a.declaredGHToken()
-	if err != nil {
-		event.Log(ctx, event.Logged{Line: "gh runs without " + gh.TokenVariable + ": " + err.Error(), Alert: true})
+// the config, its secrets or the file won't read, the run's log told why
+// once, not at every gh command.
+func (a *app) ghToken() gh.Token {
+	var told sync.Once
+	return func(ctx context.Context) (string, bool) {
+		value, ok, err := a.declaredGHToken()
+		if err != nil {
+			told.Do(func() {
+				event.Log(ctx, event.Logged{Line: "gh runs without " + gh.TokenVariable + ": " + err.Error(), Alert: true})
+			})
+		}
+		return value, ok && err == nil
 	}
-	return value, ok && err == nil
 }
 
 // declaredGHToken is ghToken's value: ok is false, with no error, when

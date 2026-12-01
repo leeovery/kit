@@ -87,12 +87,16 @@ reference in full:
   alone. `kit brew add` and `kit cask add` put a package from a private
   repository there by themselves.
 - git's settings are applied after the secrets, which they can sign with.
-- `GH_TOKEN`, a variable declared for the Mac, is given to every gh command
-  kit runs: listing, installing and removing GitHub CLI extensions; proving
-  kit-config and apps' settings private before a push; and the person's own
-  checks and jobs that run gh. It wins over gh's own sign-in for them, so
-  they need none, the hourly run included. gh auth's own commands never get
-  it. git over https still signs in through gh's own sign-in (its credential
+- `GH_TOKEN`, a variable declared for the Mac, is given to kit's gh
+  commands: every command kit runs whose command is gh itself. That's
+  listing, installing and removing GitHub CLI extensions; proving kit-config
+  and apps' settings private before a push; and the lines of the person's
+  own checks and jobs whose command is gh. A script, or `sh -c` around gh,
+  doesn't get it. It wins over gh's own sign-in for them, so they need none,
+  the hourly run included. gh auth's own commands never get it. The token
+  must be able to read kit-config's repository: without that, the privacy
+  check and every push fail with "Could not resolve to a Repository". git
+  over https still signs in through gh's own sign-in (its credential
   helper, which git starts itself); an SSH remote needs none. Until the
   token has synced, gh signs in its own way.
 

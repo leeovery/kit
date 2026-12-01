@@ -115,6 +115,19 @@ func TestAuthedKeepsTheTokenSecret(t *testing.T) {
 	}
 }
 
+// Only the token's exact value is hidden: output only shaped like a token,
+// as an extension named for one, comes back as gh printed it, for what
+// parses it.
+func TestAuthedHidesTheTokenAlone(t *testing.T) {
+	const listed = "gh token\tsomeone-else/gh-token\tv2.0.4\n"
+	fake := runnertest.New(t)
+	fake.On("gh", "extension", "list").Prints(listed)
+	res, err := gh.Authed(fake, has(token)).Run(t.Context(), runner.Command{Name: "gh", Args: []string{"extension", "list"}})
+	if err != nil || string(res.Stdout) != listed {
+		t.Errorf("Run() = %q, %v; want %q", res.Stdout, err, listed)
+	}
+}
+
 // What a command whose output is a secret prints is its caller's to keep,
 // as the token it asked for.
 func TestAuthedLeavesASecretsOutput(t *testing.T) {

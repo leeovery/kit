@@ -65,11 +65,18 @@ gh isn't signed in to GitHub: run gh auth login, or declare its token as a GH_TO
 runs gh in an environment of its own. A `GH_TOKEN` from your shell doesn't reach it.
 
 **Fix:** if you sign gh in with a token, declare the token as a `GH_TOKEN` secret. kit then
-gives it to every `gh` command it runs: see [Secrets](secrets.md). Otherwise, run
-`gh auth login`.
+gives it to kit's gh commands: see [Secrets](secrets.md). Otherwise, run `gh auth login`.
 
-The token reaches kit's own gh commands only. If kit-config's remote is an https URL, git signs
-in through gh's own sign-in. An SSH remote needs no sign-in from gh.
+kit's gh commands are those whose command is gh itself:
+
+- kit's own, such as GitHub CLI extensions and this check;
+- the lines of your own checks and jobs that run gh.
+
+A script, or `sh -c` around gh, doesn't get the token. If kit-config's remote is an https URL,
+git signs in through gh's own sign-in. An SSH remote needs no sign-in from gh.
+
+The token needs read access to kit-config's repository. Without it, the check fails with
+`Could not resolve to a Repository`, and kit pushes neither kit-config nor your apps' settings.
 
 ## An install waits for a password
 

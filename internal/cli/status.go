@@ -837,7 +837,7 @@ func (a *app) commands(path, env []string, sink event.Sink, asks func() *askpass
 	})
 	// Outermost, so what reports and streams a gh command knows its token
 	// for a secret, to hide.
-	return gh.Authed(streamed, a.ghToken)
+	return gh.Authed(streamed, a.ghToken())
 }
 
 // askpassFor gives a command what has its sudo ask the run for an

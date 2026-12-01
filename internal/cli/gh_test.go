@@ -83,20 +83,27 @@ func TestGHCommandsAreGivenTheDeclaredGitHubToken(t *testing.T) {
 	}
 }
 
-// What gh prints, and how it fails, with the token in it, never shows it:
-// not on the screen, in the run's log or in kit's state, its failure said
-// all the same; kit's own gh commands, and those of the person's checks and
-// jobs alike.
+// cutShort is a last line of gh's that the error it fails with cuts
+// short, the cut in the token, and the start of the token the cut leaves.
+var cutShort, cutStart = "refused " + strings.Repeat("x", 187) + "plain-token-value", "xplain"
+
+// What gh prints, and how it fails, with the token in it, never shows it,
+// whole or cut short: not on the screen, in the run's log or in kit's
+// state, its failure said all the same; kit's own gh commands, and those of
+// the person's checks and jobs alike.
 func TestTheGitHubTokenIsKeptFromWhatKitRecords(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
 		section string
+		said    string
 		args    []string
 		want    string
 	}{
-		{"kit-config's privacy", "", []string{"status"}, "refused [redacted]"},
-		{"a check of the person's", "checks", []string{"status", "checks"}, "checks problem gh-api: refused [redacted]"},
-		{"a job of the person's", "nightly", []string{"nightly"}, "nightly:gh-api failed refused [redacted]"},
+		{"kit-config's privacy", "", "refused plain-token-value", []string{"status"}, "refused [redacted]"},
+		{"kit-config's privacy, the token cut short", "", cutShort, []string{"status"}, "refused xxx"},
+		{"a check of the person's", "checks", "refused plain-token-value", []string{"status", "checks"}, "checks problem gh-api: refused [redacted]"},
+		{"a job of the person's", "nightly", "refused plain-token-value", []string{"nightly"}, "nightly:gh-api failed refused [redacted]"},
+		{"a job of the person's, the token cut short", "nightly", cutShort, []string{"nightly"}, "nightly:gh-api failed refused xxx"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			w := ghWorld(t, "shared", ghTokenFile)
@@ -107,21 +114,62 @@ func TestTheGitHubTokenIsKeptFromWhatKitRecords(t *testing.T) {
 			} else {
 				w.writeSection(t, "laptop", tc.section, "gh-api -- gh api user\n")
 			}
-			refused.Exits(1).PrintsToStderr("refused plain-token-value\n")
+			refused.Exits(1).PrintsToStderr(tc.said + "\n")
 
 			out, errOut, _ := w.run(t, tc.args...)
 			if !strings.Contains(out, tc.want) {
 				t.Errorf("kit %s printed\n%s%s\nwant %q", strings.Join(tc.args, " "), out, errOut, tc.want)
 			}
-			noSecretKept(t, w, out+errOut)
-			state, _ := filepath.Glob(filepath.Join(w.home, ".local", "state", "kit", "*"))
-			for _, f := range state {
-				if data, _ := os.ReadFile(f); strings.Contains(string(data), "plain-token-value") {
-					t.Errorf("kit's state %s holds the token's value", filepath.Base(f))
-				}
-			}
+			keptNowhere(t, w, out+errOut, "plain-token-value")
+			keptNowhere(t, w, out+errOut, cutStart)
 		})
 	}
+}
+
+// keptNowhere fails the test when what kit printed, a run's log, or a file
+// in kit's state holds text.
+func keptNowhere(t *testing.T, w *world, printed, text string) {
+	t.Helper()
+	if strings.Contains(printed, text) {
+		t.Errorf("kit printed %q", text)
+	}
+	logs, _ := filepath.Glob(filepath.Join(w.home, "Library", "Logs", "kit", "*.jsonl"))
+	state, _ := filepath.Glob(filepath.Join(w.home, ".local", "state", "kit", "*"))
+	if len(logs) == 0 {
+		t.Fatal("no run's log was written")
+	}
+	for _, f := range slices.Concat(logs, state) {
+		if data, _ := os.ReadFile(f); strings.Contains(string(data), text) {
+			t.Errorf("%s holds %q", filepath.Base(f), text)
+		}
+	}
+}
+
+// A GitHub extension whose name is only shaped like a token is listed as
+// gh lists it, with the token given: installed, so nothing reinstalls it.
+func TestAnExtensionNamedLikeATokenIsListedWithTheToken(t *testing.T) {
+	w := ghWorld(t, "shared", ghTokenFile)
+	w.writeSection(t, "laptop", "github extensions", "someone-else/gh-token\n")
+	w.fake.On("gh", "extension", "list").Prints("gh token\tsomeone-else/gh-token\tv2.0.4\n")
+	out, _, _ := w.run(t, "status", "gh")
+	if !strings.Contains(out, "gh ok 1 declared, all installed\n") {
+		t.Errorf("kit status gh printed\n%s\nwant the extension installed", out)
+	}
+}
+
+// A private tap's install that fails with Homebrew's token on its last
+// line, long enough that its error cuts it short, keeps the token from the
+// screen, the log and kit's state, whole and cut short.
+func TestHomebrewsTokenCutShortIsKeptFromWhatKitRecords(t *testing.T) {
+	w := privateWorld(t, "404")
+	w.writeSection(t, "laptop", "homebrew casks --secret "+tokenName, privateCask+"\n")
+	w.fake.On("brew", "install", "--cask", privateCask).Exits(1).PrintsToStderr(cutShort + "\n")
+	out, errOut, _ := w.run(t, "apply")
+	if !strings.Contains(out, "refused xxx") {
+		t.Errorf("kit apply printed\n%s%s\nwant the install failing, saying brew refused", out, errOut)
+	}
+	keptNowhere(t, w, out+errOut, "plain-token-value")
+	keptNowhere(t, w, out+errOut, cutStart)
 }
 
 // A token kit can't read, as a line in ~/.secrets.zsh kit didn't write, is
@@ -141,8 +189,8 @@ func TestAGitHubTokenThatWontReadIsLogged(t *testing.T) {
 		data, _ := os.ReadFile(l)
 		logged += string(data)
 	}
-	if want := "gh runs without GH_TOKEN: ~/.secrets.zsh holds GH_TOKEN otherwise than kit writes it"; !strings.Contains(logged, want) {
-		t.Errorf("the run's log holds\n%s\nwant %q", logged, want)
+	if want := "gh runs without GH_TOKEN: ~/.secrets.zsh holds GH_TOKEN otherwise than kit writes it"; strings.Count(logged, want) != 1 {
+		t.Errorf("the run's log holds\n%s\nwant %q once, for the run's two gh commands", logged, want)
 	}
 	noSecretKept(t, w, out+errOut)
 }
