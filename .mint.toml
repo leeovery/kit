@@ -30,4 +30,4 @@ post_release = ['press upload']
 # scaffolding. Tests and their golden fixtures are the bulk of any change's
 # diff, enough to crowd the behaviour out of the notes. Commit messages still
 # read them.
-diff_exclude = ['.claude/**', 'CLAUDE.md', 'docs/**', 'scripts/**', '.github/**', '**/*_test.go', '**/testdata/**', ".gitignore", "art/", "cmd/capturetool/", "cmd/kitapp/", "demo/", "internal/capture/", "internal/boot/boottest/", "internal/render/rendertest/", "internal/runner/runnertest/", "internal/testguard/", ".press.toml", "internal/screen/screentest/"]
+diff_exclude = ['CLAUDE.md', 'docs/**', 'scripts/**', '.github/**', '**/*_test.go', '**/testdata/**', ".gitignore", "art/", "cmd/capturetool/", "cmd/kitapp/", "demo/", "internal/capture/", "internal/boot/boottest/", "internal/render/rendertest/", "internal/runner/runnertest/", "internal/testguard/", ".press.toml", "internal/screen/screentest/"]
