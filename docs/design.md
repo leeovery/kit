@@ -973,7 +973,15 @@ a repository on github.com, written exactly as `https://github.com/<owner>/<name
 `git@github.com:<owner>/<name>` or `ssh://git@github.com/<owner>/<name>`, with `.git` or
 without, that `gh` says is private, asked by its URL, whatever host `GH_HOST` names (`gh` not
 signed in, as it says by exiting 4, fails the check: "gh isn't signed in to GitHub: run gh auth
-login"). Anything else is unproven, named without who it signs in as, saying the three forms
+login"). Every gh command kit runs (this check, the GitHub extensions' kind, kit prefs' proof
+before a push, the boot's and kit setup's) goes through the runner `gh.Authed` wraps outermost in
+each run's (`cli`'s `commands`), which gives it `GH_TOKEN` when kit-config declares that
+variable as a secret for the Mac, shared or its own: its value as `~/.secrets.zsh` holds it, read
+by the secret kind's own reader as each gh command starts, so one synced earlier in the run
+counts, set as a secret of the command's context (`runner.WithSecretEnv`), so it's hidden in
+the run's events and log, and in gh's error. gh then needs no sign-in of its own, which a run
+from launchd, with no shell, couldn't inherit anyway. Not declared, or not synced yet, gh runs
+as before; no other program gets it. Anything else is unproven, named without who it signs in as, saying the three forms
 kit takes: another host, scheme, port, user or form, a path on this Mac, a helper's URL. With no
 remote it's pushed to or fetched from, it isn't public.
 

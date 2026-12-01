@@ -85,6 +85,18 @@ A shared line needs the token on every Mac, so declare it with `--shared`. The t
 those installs only, from the secrets kit keeps, never from your shell. On a new Mac, the line
 waits until the token has synced.
 
+## GitHub's CLI gets its token
+
+Declare a GitHub token as `GH_TOKEN`, and every `gh` command kit runs gets it:
+
+```text
+[secrets op://vault/item]
+GH_TOKEN GitHub/token
+```
+
+gh then needs no sign-in of its own, even in the hourly run. Until the token has synced, gh
+uses its own sign-in.
+
 ## Good to know
 
 - **1Password may ask for your approval,** such as a fingerprint, before a value is read,

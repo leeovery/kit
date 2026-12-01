@@ -55,6 +55,19 @@ gh repo edit owner/kit-config \
 If `kit status` says it `can't prove` kit-config private, the remote isn't a github.com URL
 kit reads. The message lists the forms kit reads.
 
+## gh isn't signed in
+
+```text
+gh isn't signed in to GitHub: run gh auth login
+```
+
+**Cause:** kit asked GitHub's CLI whether kit-config is private, and gh had no sign-in. kit
+runs gh in an environment of its own. A `GH_TOKEN` from your shell doesn't reach it.
+
+**Fix:** if you sign gh in with a token, declare the token as a `GH_TOKEN` secret. kit then
+gives it to every `gh` command it runs: see [Secrets](secrets.md). Otherwise, run
+`gh auth login`.
+
 ## An install waits for a password
 
 ```text

@@ -87,6 +87,10 @@ reference in full:
   alone. `kit brew add` and `kit cask add` put a package from a private
   repository there by themselves.
 - git's settings are applied after the secrets, which they can sign with.
+- `GH_TOKEN`, a variable declared for the Mac, is given to every gh command
+  kit runs: listing GitHub CLI extensions, and proving kit-config and apps'
+  settings private before a push. gh needs no sign-in of its own then, the
+  hourly run included. Until it has synced, gh signs in its own way.
 
 Nothing else gets a secret: a step's environment is kit's, not the shell's,
 so a token your shell has is not there unless it's declared and named.

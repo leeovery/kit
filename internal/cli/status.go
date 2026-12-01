@@ -24,6 +24,7 @@ import (
 	"github.com/leeovery/kit/internal/drift"
 	"github.com/leeovery/kit/internal/engine"
 	"github.com/leeovery/kit/internal/event"
+	"github.com/leeovery/kit/internal/gh"
 	"github.com/leeovery/kit/internal/gitrepo"
 	"github.com/leeovery/kit/internal/hand"
 	"github.com/leeovery/kit/internal/kind"
@@ -825,14 +826,18 @@ func stepAside(face render.Face) (back func()) {
 // commands is the runner a run's commands go through: on path, with env,
 // but a secrets store's that kit secret signin runs, open in another
 // terminal (relay.Via); a command whose sudo asks given what asks has for
-// it (askpassFor); each reported to sink, and its output streamed there,
+// it (askpassFor); a gh command given the GitHub token kit-config keeps for
+// it (ghToken); each reported to sink, and its output streamed there,
 // redacted, the values of the secrets it was given too.
 func (a *app) commands(path, env []string, sink event.Sink, asks func() *askpass.Server) runner.Runner {
 	exec := runner.Prepared(relay.Client(a.Runner(path, env)), askpassFor(asks))
 	observed := runner.Observed(exec, func(ctx context.Context, rep runner.Report) { sink.Emit(event.Command(ctx, rep)) }, a.Now)
-	return runner.Streamed(observed, event.Changing, func(ctx context.Context, cmd runner.Command, line string) {
+	streamed := runner.Streamed(observed, event.Changing, func(ctx context.Context, cmd runner.Command, line string) {
 		sink.Emit(event.Output{Time: a.Now(), Step: event.StepOf(ctx), Command: redact.Text(cmd.String()), Line: redact.Text(line, runner.SecretValues(ctx)...)})
 	})
+	// Outermost, so what reports and streams a gh command knows its token
+	// for a secret, to hide.
+	return gh.Authed(streamed, a.ghToken)
 }
 
 // askpassFor gives a command what has its sudo ask the run for an
