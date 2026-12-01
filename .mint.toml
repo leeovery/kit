@@ -2,21 +2,9 @@
 # defaults are set; everything else rides on the defaults. Full key reference
 # and defaults: run `mint setup`.
 
-# Tracked churn that isn't user-facing release content, kept out of the AI
-# release notes and commit diffs so they describe the CLI: agent config and
-# contributor rules, the design doc, the gate, test-isolation and release
-# tooling, CI plumbing, lockfile noise, and test scaffolding. Tests and their golden
-# fixtures are the bulk of any change's diff, enough to crowd the behaviour
-# out of the notes.
+# Lockfile noise, kept out of every AI diff: release notes and commit messages.
 diff_exclude = [
-    '.claude/**',
-    'CLAUDE.md',
-    'docs/**',
-    'scripts/**',
-    '.github/**',
     'go.sum',
-    '**/*_test.go',
-    '**/testdata/**',
 ]
 
 [release.hooks]
@@ -36,4 +24,10 @@ pre_tag = ['scripts/gates', 'press prepare']
 post_release = ['press upload']
 
 [release]
-diff_exclude = [".gitignore", "art/", "cmd/capturetool/", "cmd/kitapp/", "demo/", "internal/capture/", "internal/boot/boottest/", "internal/render/rendertest/", "internal/runner/runnertest/", "internal/testguard/", ".press.toml", "internal/screen/screentest/"]
+# Tracked churn that isn't user-facing release content, kept out of the release
+# notes so they describe the CLI: agent config and contributor rules, the design
+# doc, the gate, test-isolation and release tooling, CI plumbing, and test
+# scaffolding. Tests and their golden fixtures are the bulk of any change's
+# diff, enough to crowd the behaviour out of the notes. Commit messages still
+# read them.
+diff_exclude = ['.claude/**', 'CLAUDE.md', 'docs/**', 'scripts/**', '.github/**', '**/*_test.go', '**/testdata/**', ".gitignore", "art/", "cmd/capturetool/", "cmd/kitapp/", "demo/", "internal/capture/", "internal/boot/boottest/", "internal/render/rendertest/", "internal/runner/runnertest/", "internal/testguard/", ".press.toml", "internal/screen/screentest/"]

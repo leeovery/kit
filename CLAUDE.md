@@ -21,7 +21,6 @@ scripts/test-isolated        # every test, race detector on, isolated: see Test 
 golangci-lint run            # standard linters plus modernize (.golangci.yml)
 shellcheck internal/steps/template.sh   # the script steps of the user's own start from
 shellcheck --shell=sh install.sh        # the install script: POSIX sh alone
-shellcheck -x scripts/release-*         # the release's hooks
 shellcheck demo/*.sh                    # the scripts that record the README's art
 shellcheck --shell=sh demo/bin/kit      # the shim its status tape types kit at
 go build ./...
@@ -68,6 +67,15 @@ scripts/personal-data-scan   # no personal data in the files or the history
   checks signing and notarising without releasing).
 - **Never log a secret.** Values go from their store to their file without passing through
   events; arguments, environment and output are redacted before they're logged.
+
+## Releasing with mint
+
+This repo releases with mint: `./release` runs `mint release` with the
+flags you pass. Run `mint agent release` before releasing or suggesting a
+release, and `mint agent` for mint's other guides.
+
+The person releases this repo. When changes worth releasing have landed, say
+so and hand over the release command. Release only when the person asks you to.
 
 ## Test isolation
 
