@@ -10,18 +10,20 @@ diff_exclude = [
 [release.hooks]
 # CI is off until kit is ready, and no CI job builds a release: both happen
 # on this Mac, before the notes and the irreversible tag and push. press check
-# (preflight) fails in seconds where the signing keychain won't open or the
-# notary login has lapsed, before mint writes notes. scripts/gates runs every
-# gate, the personal-data scan included; then press prepare builds what
-# .press.toml names, kit.app and kit, signed with this Mac's Developer ID and
-# notarised, and keeps them, so a failure building or checking them stops the
-# release before its tag, with nothing public yet.
-preflight = ['press check']
-pre_tag = ['scripts/gates', 'press prepare']
-# Once the tag and the release are up: press upload uploads the kept binaries
-# to the release and moves the Homebrew formula on to them. mint only warns
-# when it fails, so press upload <version>, run by hand, finishes the release.
-post_release = ['press upload']
+# (preflight) fails in seconds where the signing keychain won't open, the
+# notary login has lapsed, or the config, checkout, GitHub or tap won't do for
+# this version, before mint writes notes. scripts/gates runs every gate, the
+# personal-data scan included; then press run prepare builds what .press.toml
+# names, kit.app and kit, in a fresh worktree, signed with this Mac's
+# Developer ID and notarised, and keeps them, so a failure building or
+# checking them stops the release before its tag, with nothing public yet.
+preflight = ['press check "$MINT_NEW_VERSION"']
+pre_tag = ['scripts/gates', 'press run prepare "$MINT_NEW_VERSION"']
+# Once the tag and the release are up: press run publish uploads the kept
+# binaries to the release and fills the Homebrew formula from
+# packaging/homebrew/kit.rb. mint only warns when it fails, so
+# press run publish <version>, run by hand, finishes the release.
+post_release = ['press run publish "$MINT_NEW_VERSION"']
 
 [release]
 # Tracked churn that isn't user-facing release content, kept out of the release

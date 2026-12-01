@@ -1,6 +1,11 @@
-# How press builds, signs and ships kit: `press prepare` before mint tags a
-# release, `press upload` after (.mint.toml's hooks).
+# How press builds, signs and ships kit: `press run prepare` before mint tags
+# a release, `press run publish` after (.mint.toml's hooks), the workflows of
+# the go-tool process. mint commits the changelog, and may commit .mint.toml,
+# between the two.
+schema = 2
 name = "kit"
+process = "go-tool"
+bookkeeping = ["CHANGELOG.md", ".mint.toml"]
 
 # kit.app: posts kit's notifications and holds its Full Disk Access. Laid out
 # by cmd/kitapp, its executable compiled for both chips and joined, then
@@ -20,6 +25,7 @@ build = [
 
 # kit itself, signed and notarised beside kit.app.
 [binary]
+kind = "go"
 identifier = "com.leeovery.kit.cli"
 targets = ["darwin/arm64", "darwin/amd64"]
 build = 'go build -trimpath -ldflags "-s -w -X main.version={version}" -o {out} ./cmd/kit'
@@ -29,7 +35,6 @@ version = "kit version {version}"
 name = "kit_{version}_{os}_{arch}.tar.gz"
 checksums = "kit_{version}_checksums.txt"
 
-# The formula in leeovery/homebrew-tools, moved on to each release that is
-# the latest and no pre-release.
-[tap]
-kind = "formula"
+# The formula in the tap, filled from packaging/homebrew/kit.rb for each
+# release that is no pre-release.
+[output.formula]
