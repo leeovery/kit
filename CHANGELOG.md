@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.5] - 2026-12-01
+
+✨ Added
+- A changed `kit defaults` line in kit-config is now set at the next `kit apply` while the Mac still has the value kit last saw as declared — a real change on the Mac is still drift for `kit reconcile`.
+- `kit defaults add` and `kit why` now find a setting that hasn't changed since kit began watching its domain, so it can be declared as the Mac has it.
+- `kit defaults add` explains why it can't declare a setting: not set on this Mac, kept by kit prefs, or a dictionary entry that must be added whole.
+
+🔧 Changed
+- With prefs on, keys named by a `[prefs keys]` line belong to kit prefs alone — the defaults kind no longer reports them as new, changed or removed settings, and `kit defaults add` refuses them.
+- Removing a default now makes kit forget it had seen it as declared, so a line declaring it again is set on the next apply.
+- `kit why` suggests `kit <kind> add` for an installed setting that `kit reconcile` wouldn't offer.
+
+🐛 Fixed
+- The `AKLastLocale` setting is treated as noise in global defaults rather than excluded outright, so it no longer shows up as a spurious change.
+
 ## [0.6.4] - 2026-11-30
 
 Your own checks and jobs now run from the folder of the declarations file that declares them, and `kit status` flags paths that point into another Mac's folder.
