@@ -30,10 +30,11 @@ kit secret add ~/.ssh/id.pem --from id.pem
 kit secret add \
   "~/Library/Application Support/App/key" \
   --from key
+# gh's token: kit's gh commands get it too
+kit secret add GH_TOKEN --field GitHub/gh
 ```
 
-None names an item, so all three go in the one block for an item that this Mac's declarations
-file has.
+None names an item, so all four go in the lone item block of this Mac's declarations file.
 
 ## What happens
 
@@ -82,20 +83,8 @@ owner/tap/app
 ```
 
 A shared line needs the token on every Mac, so declare it with `--shared`. The token is set for
-those installs only, from the secrets kit keeps, never from your shell. On a new Mac, the line
-waits until the token has synced.
-
-## GitHub's CLI gets its token
-
-Declare a GitHub token as `GH_TOKEN`, and every `gh` command kit runs gets it:
-
-```text
-[secrets op://vault/item]
-GH_TOKEN GitHub/token
-```
-
-gh then needs no sign-in of its own, even in the hourly run. Until the token has synced, gh
-uses its own sign-in.
+those installs only, from kit's secrets, never your shell. On a new Mac, the line waits until
+the token has synced.
 
 ## Good to know
 
@@ -107,6 +96,7 @@ uses its own sign-in.
   run. What needs a secret waits until then.
 - **A step of your own gets a secret only by name.** It declares `--secret NAME`: see
   [Steps](steps.md).
+- **`GH_TOKEN` serves kit's gh commands,** over gh's own sign-in.
 - **Removing asks about the value.** `kit secret remove` takes it off the Mac.
   `--keep-value` or `--delete-value` says what happens in 1Password.
 

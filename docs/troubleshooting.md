@@ -58,7 +58,7 @@ kit reads. The message lists the forms kit reads.
 ## gh isn't signed in
 
 ```text
-gh isn't signed in to GitHub: run gh auth login
+gh isn't signed in to GitHub: run gh auth login, or declare its token as a GH_TOKEN secret
 ```
 
 **Cause:** kit asked GitHub's CLI whether kit-config is private, and gh had no sign-in. kit
@@ -67,6 +67,9 @@ runs gh in an environment of its own. A `GH_TOKEN` from your shell doesn't reach
 **Fix:** if you sign gh in with a token, declare the token as a `GH_TOKEN` secret. kit then
 gives it to every `gh` command it runs: see [Secrets](secrets.md). Otherwise, run
 `gh auth login`.
+
+The token reaches kit's own gh commands only. If kit-config's remote is an https URL, git signs
+in through gh's own sign-in. An SSH remote needs no sign-in from gh.
 
 ## An install waits for a password
 

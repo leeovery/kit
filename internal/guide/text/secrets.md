@@ -88,9 +88,13 @@ reference in full:
   repository there by themselves.
 - git's settings are applied after the secrets, which they can sign with.
 - `GH_TOKEN`, a variable declared for the Mac, is given to every gh command
-  kit runs: listing GitHub CLI extensions, and proving kit-config and apps'
-  settings private before a push. gh needs no sign-in of its own then, the
-  hourly run included. Until it has synced, gh signs in its own way.
+  kit runs: listing, installing and removing GitHub CLI extensions; proving
+  kit-config and apps' settings private before a push; and the person's own
+  checks and jobs that run gh. It wins over gh's own sign-in for them, so
+  they need none, the hourly run included. gh auth's own commands never get
+  it. git over https still signs in through gh's own sign-in (its credential
+  helper, which git starts itself); an SSH remote needs none. Until the
+  token has synced, gh signs in its own way.
 
 Nothing else gets a secret: a step's environment is kit's, not the shell's,
 so a token your shell has is not there unless it's declared and named.

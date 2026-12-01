@@ -973,17 +973,24 @@ a repository on github.com, written exactly as `https://github.com/<owner>/<name
 `git@github.com:<owner>/<name>` or `ssh://git@github.com/<owner>/<name>`, with `.git` or
 without, that `gh` says is private, asked by its URL, whatever host `GH_HOST` names (`gh` not
 signed in, as it says by exiting 4, fails the check: "gh isn't signed in to GitHub: run gh auth
-login"). Every gh command kit runs (this check, the GitHub extensions' kind, kit prefs' proof
-before a push, the boot's and kit setup's) goes through the runner `gh.Authed` wraps outermost in
-each run's (`cli`'s `commands`), which gives it `GH_TOKEN` when kit-config declares that
-variable as a secret for the Mac, shared or its own: its value as `~/.secrets.zsh` holds it, read
-by the secret kind's own reader as each gh command starts, so one synced earlier in the run
-counts, set as a secret of the command's context (`runner.WithSecretEnv`), so it's hidden in
-the run's events and log, and in gh's error. gh then needs no sign-in of its own, which a run
-from launchd, with no shell, couldn't inherit anyway. Not declared, or not synced yet, gh runs
-as before; no other program gets it. Anything else is unproven, named without who it signs in as, saying the three forms
-kit takes: another host, scheme, port, user or form, a path on this Mac, a helper's URL. With no
-remote it's pushed to or fetched from, it isn't public.
+login", or declare its token as a GH_TOKEN secret"). Anything else is unproven, named without
+who it signs in as, saying the three forms kit takes: another host, scheme, port, user or form, a
+path on this Mac, a helper's URL. With no remote it's pushed to or fetched from, it isn't public.
+
+Every gh command kit runs (this check, the GitHub extensions' kind, kit prefs' proof before a
+push, the person's own checks and jobs, the boot's and kit setup's) goes through the runner
+`gh.Authed` wraps outermost in each run's (`cli`'s `commands`). It gives a gh command
+`GH_TOKEN` when kit-config declares that variable as a secret for the Mac, shared or its own: its
+value as `~/.secrets.zsh` holds it, read by the secret kind's own reader as each gh command
+starts, so one synced earlier in the run counts. The value is a secret of the command's context
+(`runner.WithSecretEnv`), hidden in the run's events and log, and `Authed` hides it in all the
+command gives back: each line as it's printed, its output (but a secret's, as `gh auth token`'s),
+and its error, an `ExitError`'s last line taken again from its redacted output. It wins over gh's
+own sign-in, so `gh auth`'s commands, which the boot and kit setup use to look after that
+sign-in, never get it. Not declared, or not synced yet, gh runs as before; a config, secrets
+section or line that won't read is the same, the step's log told why. No other program gets it:
+git over https signs in through `gh auth git-credential`, which git starts itself, so an https
+kit-config remote still needs gh's own sign-in, while an SSH remote needs none.
 
 Every command takes `--plain` (plain lines, as without a terminal) and `--verbose` (commands'
 output kept whole in the run's log), and every one but `kit agent`, whose text is what agents

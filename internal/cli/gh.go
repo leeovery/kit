@@ -1,40 +1,55 @@
 package cli
 
 import (
+	"context"
+	"errors"
 	"slices"
 
 	"github.com/leeovery/kit/internal/config"
+	"github.com/leeovery/kit/internal/event"
 	"github.com/leeovery/kit/internal/gh"
 	"github.com/leeovery/kit/internal/kind/secret"
 )
 
-// ghToken is the token kit's gh commands are given (gh.Authed), read as
-// each starts, so one synced earlier in the run counts: the value
+// ghToken is the token kit's gh commands are given (gh.Authed), read in
+// ctx as each starts, so one synced earlier in the run counts: the value
 // ~/.secrets.zsh holds for gh's variable, once kit-config declares that
-// secret for this Mac, in the shared file or its own. None before then,
-// or when the config, the Mac's name, the file or the value isn't there
-// yet, as on a Mac kit's still setting up: gh signs in its own way then.
-func (a *app) ghToken() (string, bool) {
+// secret for this Mac, in the shared file or its own. None before then, as
+// on a Mac kit's still setting up: gh signs in its own way. None, too, when
+// the config, its secrets or the file won't read, the run's log told why.
+func (a *app) ghToken(ctx context.Context) (string, bool) {
+	value, ok, err := a.declaredGHToken()
+	if err != nil {
+		event.Log(ctx, event.Logged{Line: "gh runs without " + gh.TokenVariable + ": " + err.Error(), Alert: true})
+	}
+	return value, ok && err == nil
+}
+
+// declaredGHToken is ghToken's value: ok is false, with no error, when
+// there's none yet to give.
+func (a *app) declaredGHToken() (value string, ok bool, err error) {
 	dirs, err := a.dirs()
 	if err != nil {
-		return "", false
+		return "", false, err
 	}
 	cfg, err := a.loadConfig(dirs)
+	if errors.Is(err, config.ErrNoConfig) {
+		return "", false, nil
+	}
 	if err != nil {
-		return "", false
+		return "", false, err
 	}
 	machine, err := config.ReadMachine(dirs.State)
 	if err != nil || !cfg.Knows(machine) {
-		return "", false
+		return "", false, err
 	}
 	list, err := cfg.List(secretKind, machine)
 	if err != nil || !slices.Contains(list.Names(), gh.TokenVariable) {
-		return "", false
+		return "", false, err
 	}
 	home, err := a.HomeDir()
 	if err != nil {
-		return "", false
+		return "", false, err
 	}
-	value, ok, err := secret.Variable(home, gh.TokenVariable)
-	return value, ok && err == nil
+	return secret.Variable(home, gh.TokenVariable)
 }
