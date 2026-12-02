@@ -85,7 +85,9 @@ var noise = map[string][]string{
 	"com.apple.spaces": {"SpacesDisplayConfiguration"},
 	// The menu bar's item while an app uses the microphone or camera, and
 	// live activities.
-	"com.apple.controlcenter": {"NSStatusItem VisibleCC AudioVideoModule", "LiveActivityState"},
+	"com.apple.controlcenter": {"NSStatusItem VisibleCC AudioVideoModule", "LiveActivityState", "missionControlTooltipCount"},
+	// Which input source is in use, and the order they were used in.
+	"com.apple.HIToolbox": {"AppleCurrentKeyboardLayoutInputSourceID", "AppleInputSourceHistory", "AppleSelectedInputSources"},
 	"/Library/Preferences/com.apple.SoftwareUpdate": {
 		"Last*", "*Date*", "*Dictionary", "*Count", "RecommendedUpdates", "DDMPersistedErrorKey",
 		"PostSuccessful*", "PrimaryLanguages", "SplatEnabled",
@@ -97,6 +99,9 @@ var noise = map[string][]string{
 		"RecentMoveAndCopyDestinations", "SearchRecentsViewSettings", "ICloudViewSettings", "NetworkViewSettings",
 		// The toolbar buttons sync apps' Finder extensions add by themselves.
 		"FXSyncExtensionToolbarItems*",
+		// Where its windows last were, how wide the sidebar was, and the
+		// version of the Downloads folder's view.
+		"EmptyTrashProgressWindowLocation", "ViewOptionsWindow.Location", "SidebarWidth2", "DownloadsFolderListViewSettingsVersion",
 	},
 }
 

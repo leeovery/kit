@@ -281,6 +281,14 @@ func TestMacOSsOwnBookkeepingIsNoise(t *testing.T) {
 		{"the microphone and camera item", "com.apple.controlcenter", "NSStatusItem VisibleCC AudioVideoModule", "NSStatusItem Visible Bluetooth"},
 		{"live activities", "com.apple.controlcenter", "LiveActivityState", "NSStatusItem Visible Bluetooth"},
 		{"the locale Apple's account last saw", "NSGlobalDomain", "AKLastLocale", "AppleShowAllExtensions"},
+		{"the input source in use", "com.apple.HIToolbox", "AppleSelectedInputSources", "AppleEnabledInputSources"},
+		{"the input sources' history", "com.apple.HIToolbox", "AppleInputSourceHistory", "AppleEnabledInputSources"},
+		{"the keyboard layout in use", "com.apple.HIToolbox", "AppleCurrentKeyboardLayoutInputSourceID", "AppleEnabledInputSources"},
+		{"Mission Control's tooltips shown", "com.apple.controlcenter", "missionControlTooltipCount", "NSStatusItem Visible Bluetooth"},
+		{"where the Bin's progress window was", "com.apple.finder", "EmptyTrashProgressWindowLocation", "ShowPathbar"},
+		{"where the view options window was", "com.apple.finder", "ViewOptionsWindow.Location", "ShowPathbar"},
+		{"the sidebar's width", "com.apple.finder", "SidebarWidth2", "ShowPathbar"},
+		{"the version of the Downloads folder's view", "com.apple.finder", "DownloadsFolderListViewSettingsVersion", "ShowPathbar"},
 	}
 	for _, c := range cases {
 		m := newMac(t)
