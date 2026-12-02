@@ -146,9 +146,10 @@ runs in its folder, with nothing on its input.
 
 What it names: `--after` for each thing kit installs that it uses (a step,
 or a step's thing, as in cask:firefox), and `--secret` for each secret. A
-step it comes after has finished by then, whether or not it succeeded; a
-thing it comes after is installed, or the step isn't applied. Nothing else
-is promised to be there when it runs.
+step it comes after has finished by then without failing, though it may
+need attention: one that failed holds it back, unapplied, till the next
+kit apply. A thing it comes after is installed, or the step isn't applied.
+Nothing else is promised to be there when it runs.
 
 Naming what it needs is how a step gets it on a new Mac. Exit 3 is only the
 safety net: a step whose check exits 3 isn't applied for the rest of that
@@ -207,12 +208,15 @@ Mac records both), once the secrets have synced, else a backup of it; on a Mac
 clean-installed under its own name, from its own backups, or nothing, as
 the person says on its card. Claude Code's MCP servers and skills, and a
 step declared `--after restore` wait for it; nothing else does. A step of
-your own that writes into a listed folder must say `--after restore`.
+your own that writes into a listed folder must say `--after restore`. If
+the restore fails, what's declared `--after restore` waits for the next
+kit apply; MCP servers and skills go on.
 Linked files and apps' settings don't wait: the copy leaves them out.
 
 Nothing waits on a step done by hand unless its line names what waits, with
 `--before`: then it comes up as a card partway through, once what it comes
-after is done. The rest come up at the end. The person may not be at the
+after is done. The rest come up at the end, but one `--after` a step that
+failed, which waits for the next kit apply. The person may not be at the
 Mac when one comes up.
 
 ### What's different from this Mac

@@ -72,9 +72,9 @@ changed by hand afterwards is drift, which `kit reconcile` settles: adopt
 the new value (`kit reconcile <id> --adopt`), or put back the declared one
 (`kit reconcile <id> --revert`).
 
-A defaults line changed in kit-config takes effect at the next `kit apply`
-while the Mac still has the value kit last saw as declared: kit sets the
-new one. If the Mac changed too, it's drift, as above. Power and git
+A defaults or power line changed in kit-config takes effect at the next
+`kit apply` while the Mac still has the value kit last saw as declared: kit
+sets the new one. If the Mac changed too, it's drift, as above. Git
 settings don't do this: a changed line is drift there.
 
 A setting that needs an app installed, or a file in place, isn't promised

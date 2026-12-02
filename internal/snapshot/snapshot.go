@@ -382,7 +382,8 @@ func checkedOn(s engine.Step) func(context.Context) (bool, error) {
 }
 
 // backupsPart is the backup tools set up on the Mac, as each one's driver
-// says, and not declared already.
+// says, and not declared already. One that can't be looked at is left out,
+// the rest declared, and why is the part's Missed.
 func (m Mac) backupsPart(ctx context.Context) Part {
 	p := Part{Kind: config.BackupsKind, Label: backupsLabel}
 	declared, err := m.Config.List(config.BackupsKind, m.Name)
@@ -402,7 +403,7 @@ func (m Mac) backupsPart(ctx context.Context) Part {
 			p.names = append(p.names, about.Name)
 		}
 	}
-	p.Err = errors.Join(errs...)
+	p.Missed = errors.Join(errs...)
 	return p
 }
 

@@ -71,9 +71,10 @@ func (r *run) scriptSteps(base []engine.Step) ([]engine.Step, error) {
 }
 
 // manualSteps are the steps by hand a step comes after (Ordered), each a
-// step of its own among others, the run's other steps: one placed after or
-// before what isn't a step fails, saying so; one named as another step is
-// can't be told apart from it, and is refused.
+// step of its own among others, the run's other steps, held back by a step
+// it comes after failing: one placed after or before what isn't a step
+// fails, saying so; one named as another step is can't be told apart from
+// it, and is refused.
 func (r *run) manualSteps(ordered []steps.ManualStep, others []engine.Step, raise *steps.Raise) ([]engine.Step, error) {
 	names := make(map[string]bool, len(others)+len(ordered))
 	for _, s := range others {
@@ -94,6 +95,7 @@ func (r *run) manualSteps(ordered []steps.ManualStep, others []engine.Step, rais
 			step.After, step.Waits, step.Before, step.Apply = nil, nil, nil, nil
 			step.Check = func(context.Context) check.Result { return check.Result{State: check.Failed, Reason: reason} }
 		}
+		step.HeldBy = step.After
 		out = append(out, step)
 	}
 	return out, nil
@@ -282,9 +284,9 @@ func (r *run) placeKinds(all []engine.Step) {
 // placeFeatures places the steps of each feature whose section says what it
 // waits for, as [features --after cask:app] does, among all, the run's
 // steps, featured saying which feature each step is for: each comes after
-// the steps named, and waits for the things, checking once they're in, as a
-// step of your own does. One placed after what isn't a step fails, saying
-// so.
+// the steps named, held back by one failing, and waits for the things,
+// checking once they're in, as a step of your own does. One placed after
+// what isn't a step fails, saying so.
 func (r *run) placeFeatures(all []engine.Step, on featuresOn, featured map[string]string) {
 	names := make(map[string]bool, len(all))
 	for _, s := range all {
@@ -301,6 +303,7 @@ func (r *run) placeFeatures(all []engine.Step, on featuresOn, featured map[strin
 			continue
 		}
 		all[i].After = append(all[i].After, after...)
+		all[i].HeldBy = append(all[i].HeldBy, after...)
 		all[i].Waits = append(all[i].Waits, waits...)
 	}
 }

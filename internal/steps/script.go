@@ -140,7 +140,8 @@ func orderedBy(flag string, words []string, i int) (string, error) {
 // administrator's password waits for admin to hold one; one that needs
 // secrets waits for each to be in place, and runs its script with them, a
 // secret's value hidden in whatever it says. What s is applied after are
-// steps here: one of a step's things is the caller's to make a wait of.
+// steps here, one failing holding it back: one of a step's things is the
+// caller's to make a wait of.
 func ScriptStep(run runner.Runner, admin *Admin, s Script) engine.Step {
 	script := filepath.Join(s.Dir, ScriptName)
 	command := func(verb string, timeout time.Duration) runner.Command {
@@ -170,7 +171,7 @@ func ScriptStep(run runner.Runner, admin *Admin, s Script) engine.Step {
 		return check.Result{State: check.Failed, Reason: hide(why(script, res, err, firstLine(res.Stdout)))}
 	}
 	return engine.Step{
-		Name: s.Name, Title: s.Name, Area: AreaSteps, After: s.After, Before: s.Before, Later: s.Needed, Admin: s.Admin,
+		Name: s.Name, Title: s.Name, Area: AreaSteps, After: s.After, HeldBy: s.After, Before: s.Before, Later: s.Needed, Admin: s.Admin,
 		Check: checks,
 		Apply: func(ctx context.Context, _ check.Result) error {
 			if s.Admin && !admin.ok(ctx) {

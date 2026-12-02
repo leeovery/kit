@@ -2,6 +2,8 @@ package power_test
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -240,5 +242,149 @@ func TestDisableSleepIsSetForEverySource(t *testing.T) {
 	fake.On("sudo", "-n", "pmset", "-a", "disablesleep", "1")
 	if err := p.Install(t.Context(), []string{"charger:disablesleep"}); err != nil {
 		t.Errorf("Install() = %v, ran %q; want sudo -n pmset -a disablesleep 1", err, fake.Calls())
+	}
+}
+
+// declare has p declare the charger's sleep as value.
+func declare(t *testing.T, p *power.Power, value string) config.List {
+	t.Helper()
+	list, err := p.Values(config.List{Entries: []config.Entry{{Name: "charger:sleep", Value: value}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return list
+}
+
+// A line changed in kit-config is set at the next apply while the Mac still
+// has what kit last saw declared; a value the person set on the Mac is
+// diverged, left for kit reconcile, whatever the line says now. With no
+// value kept, as from a kit before it, it's diverged.
+func TestAChangedLineIsSetAndAChangedMacIsLeft(t *testing.T) {
+	cases := []struct {
+		name string
+		// record, when given, is kit's record before the look; else kit
+		// first sees the charger's sleep as 0, as declared.
+		record, mac, declared string
+		want                  string
+	}{
+		{"the line changed, the Mac as kit last saw it", "", "0", "10", "charger:sleep changed set to 0 install"},
+		{"the Mac changed by hand", "", "10", "0", "charger:sleep diverged set to 10"},
+		{"both changed", "", "5", "10", "charger:sleep diverged set to 5"},
+		{"no record of the value seen", `{"seen": {"charger:sleep": true}}`, "0", "10", "charger:sleep diverged set to 0"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			fake := runnertest.New(t)
+			state := t.TempDir()
+			p := power.New(fake, state)
+			if c.record != "" {
+				if err := os.WriteFile(filepath.Join(state, "power.json"), []byte(c.record), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				fake.On("pmset", "-g", "custom").Prints(strings.Replace(laptop, "%s", "0", 1))
+				if got := items(t, p, declare(t, p, "0")); len(got) != 0 {
+					t.Fatalf("first look = %q; want none, as declared", got)
+				}
+			}
+			fake.On("pmset", "-g", "custom").Prints(strings.Replace(laptop, "%s", c.mac, 1))
+			if got, want := items(t, p, declare(t, p, c.declared)), []string{c.want}; !slices.Equal(got, want) {
+				t.Errorf("items = %q, want %q", got, want)
+			}
+		})
+	}
+}
+
+// A value kit sets counts as seen declared, with no look after, as
+// reconcile's putting back has none: the Mac changed back by hand to the
+// old line's value afterwards is diverged, never set over.
+func TestASettingSetCountsAsSeen(t *testing.T) {
+	fake := runnertest.New(t)
+	p := power.New(fake, t.TempDir())
+	fake.On("pmset", "-g", "custom").Prints(strings.Replace(laptop, "%s", "0", 1))
+	items(t, p, declare(t, p, "0"))
+	list := declare(t, p, "10")
+	fake.On("sudo", "-n", "pmset", "-c", "sleep", "10")
+	if err := p.Install(t.Context(), []string{"charger:sleep"}); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := items(t, p, list), []string{"charger:sleep diverged set to 0"}; !slices.Equal(got, want) {
+		t.Errorf("changed back by hand, items = %q, want %q", got, want)
+	}
+}
+
+// Removing a setting leaves its value, and forgets kit saw it as declared:
+// declared again, after the person changed it meanwhile, it's set by
+// applying, not diverged.
+func TestARemovedSettingDeclaredAgainIsSet(t *testing.T) {
+	fake := runnertest.New(t)
+	p := power.New(fake, t.TempDir())
+	fake.On("pmset", "-g", "custom").Prints(strings.Replace(laptop, "%s", "0", 1))
+	items(t, p, declare(t, p, "0"))
+	looked := len(fake.Calls())
+	if err := p.Remove(t.Context(), []string{"charger:sleep"}); err != nil || len(fake.Calls()) != looked {
+		t.Fatalf("Remove() = %v, ran %q; want nothing run", err, fake.Calls()[looked:])
+	}
+	fake.On("pmset", "-g", "custom").Prints(strings.Replace(laptop, "%s", "5", 1))
+	if got, want := items(t, p, declare(t, p, "0")), []string{"charger:sleep changed set to 5 install"}; !slices.Equal(got, want) {
+		t.Errorf("declared again, items = %q, want %q", got, want)
+	}
+}
+
+// A wait looks at what's set while the kind's step compares: the two never
+// race.
+func TestLookingWhileComparingIsSafe(t *testing.T) {
+	fake := runnertest.New(t)
+	p := power.New(fake, t.TempDir())
+	list := declare(t, p, "0")
+	fake.On("pmset", "-g", "custom").Prints(strings.Replace(laptop, "%s", "10", 1))
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for range 20 {
+			_, _ = p.Installed(t.Context())
+		}
+	}()
+	for range 20 {
+		kind.Compare(t.Context(), p, list)
+	}
+	<-done
+}
+
+// A line taken out of kit-config by hand, never removed through kit, is
+// forgotten at kit's next look: declared again, after the person changed
+// it meanwhile, it's set by applying, not diverged.
+func TestALineTakenOutByHandThenDeclaredAgainIsSet(t *testing.T) {
+	fake := runnertest.New(t)
+	p := power.New(fake, t.TempDir())
+	fake.On("pmset", "-g", "custom").Prints(strings.Replace(laptop, "%s", "0", 1))
+	items(t, p, declare(t, p, "0"))
+	none, err := p.Values(config.List{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	items(t, p, none)
+	fake.On("pmset", "-g", "custom").Prints(strings.Replace(laptop, "%s", "5", 1))
+	if got, want := items(t, p, declare(t, p, "0")), []string{"charger:sleep changed set to 5 install"}; !slices.Equal(got, want) {
+		t.Errorf("declared again, items = %q, want %q", got, want)
+	}
+}
+
+// A look before the declared values are read, as by a kit that hasn't read
+// kit-config yet, can't tell what's declared no more, so it forgets
+// nothing: a setting kit saw, changed on the Mac since, is still diverged.
+func TestALookBeforeTheValuesAreReadForgetsNothing(t *testing.T) {
+	fake := runnertest.New(t)
+	state := t.TempDir()
+	p := power.New(fake, state)
+	fake.On("pmset", "-g", "custom").Prints(strings.Replace(laptop, "%s", "0", 1))
+	items(t, p, declare(t, p, "0"))
+	unread := power.New(fake, state)
+	if _, err := unread.Installed(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	fake.On("pmset", "-g", "custom").Prints(strings.Replace(laptop, "%s", "5", 1))
+	if got, want := items(t, unread, declare(t, unread, "0")), []string{"charger:sleep diverged set to 5"}; !slices.Equal(got, want) {
+		t.Errorf("items = %q, want %q", got, want)
 	}
 }

@@ -774,6 +774,229 @@ func TestBefore(t *testing.T) {
 	}
 }
 
+// A step that fails holds back what it holds, as the config's --after and
+// --before have it: what it holds is checked once it's finished, but not
+// applied, deferred saying which failed, unless it stands ok. One needing
+// attention, or ok, holds nothing back, and nor does a step only ordered
+// after another, as kit's own orders are. A run that only checks holds
+// nothing back.
+func TestAFailedStepHoldsBackWhatItHolds(t *testing.T) {
+	held := func(restore, app *engine.Step) {
+		app.After, app.HeldBy = []string{restore.Name}, []string{restore.Name}
+	}
+	before := func(restore, app *engine.Step) { restore.Before = []string{app.Name} }
+	ordered := func(restore, app *engine.Step) { app.After = []string{restore.Name} }
+	for _, tt := range []struct {
+		name    string
+		restore check.State
+		place   func(restore, app *engine.Step)
+		stands  check.State
+		want    check.Result
+		applied bool
+	}{
+		{"failed, after it", check.Failed, held, check.Attention, check.Result{State: check.Deferred, Reason: "waits for Data restore, which failed"}, false},
+		{"failed, before it", check.Failed, before, check.Attention, check.Result{State: check.Deferred, Reason: "waits for Data restore, which failed"}, false},
+		{"failed, what it holds ok", check.Failed, held, check.OK, check.Result{State: check.OK}, false},
+		{"failed, only ordered after it", check.Failed, ordered, check.Attention, check.Result{State: check.OK}, true},
+		{"needing attention", check.Attention, held, check.Attention, check.Result{State: check.OK}, true},
+		{"ok", check.OK, held, check.Attention, check.Result{State: check.OK}, true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			var applied atomic.Bool
+			restore := engine.Step{Name: "restore", Title: "Data restore", Check: func(context.Context) check.Result {
+				return check.Result{State: tt.restore, Reason: "the disk's gone"}
+			}}
+			app := engine.Step{Name: "app", Check: func(context.Context) check.Result {
+				if applied.Load() {
+					return check.Result{State: check.OK}
+				}
+				return check.Result{State: tt.stands}
+			}, Apply: func(context.Context, check.Result) error { applied.Store(true); return nil }}
+			tt.place(&restore, &app)
+			p, err := engine.New(app, restore)
+			if err != nil {
+				t.Fatal(err)
+			}
+			report, err := p.Apply(t.Context(), &recorder{}, engine.Options{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := report.Results["app"]; got.State != tt.want.State || got.Reason != tt.want.Reason || applied.Load() != tt.applied {
+				t.Errorf("app = %+v, applied %v; want %+v, applied %v", got, applied.Load(), tt.want, tt.applied)
+			}
+		})
+	}
+
+	t.Run("a run that only checks", func(t *testing.T) {
+		p, err := engine.New(
+			engine.Step{Name: "restore", Check: failing("the disk's gone")},
+			engine.Step{Name: "app", After: []string{"restore"}, HeldBy: []string{"restore"}, Check: func(context.Context) check.Result {
+				return check.Result{State: check.Attention, Summary: "not set up"}
+			}},
+		)
+		if err != nil {
+			t.Fatal(err)
+		}
+		report, err := p.Check(t.Context(), &recorder{}, engine.Options{})
+		if got := report.Results["app"]; err != nil || got.State != check.Attention || got.Summary != "not set up" {
+			t.Errorf("checked, app = %+v, %v; want its check's own, nothing held back", got, err)
+		}
+	})
+}
+
+// link is a link of a chain: how its check finds it before it's applied,
+// and how it's placed after the link before it, the first after the
+// restore: by its own --after, by that one's --before, or needing it.
+type link struct {
+	stands check.State
+	by     string
+}
+
+// A step held back holds back what it holds in turn, down a chain, each
+// saying the step that failed first, as a step that failed would: by its
+// own --after, or by --before; and so does a step deferred for a need that
+// failed, or was held back. Held, a link's own check failing is no failure
+// of its own: it's deferred, the one failure counted once. A link that
+// stands ok, or that its own check defers, holds nothing back after it.
+func TestAHoldCarriesDownAChain(t *testing.T) {
+	const why = "waits for Data restore, which failed"
+	held := check.Result{State: check.Deferred, Reason: why}
+	applied := check.Result{State: check.OK}
+	attention := check.Attention
+	for _, tt := range []struct {
+		name     string
+		restore  check.State
+		links    []link
+		want     []check.Result
+		failures int
+	}{
+		{"two links", check.Failed, []link{{attention, "after"}, {attention, "after"}}, []check.Result{held, held}, 1},
+		{"three links", check.Failed, []link{{attention, "after"}, {attention, "after"}, {attention, "after"}}, []check.Result{held, held, held}, 1},
+		{"three links, by --before", check.Failed, []link{{attention, "before"}, {attention, "before"}, {attention, "before"}}, []check.Result{held, held, held}, 1},
+		{"a held link whose check fails", check.Failed, []link{{check.Failed, "after"}, {attention, "after"}}, []check.Result{{State: check.Deferred, Reason: why + "; it broke"}, held}, 1},
+		{"a need that failed", check.Failed, []link{{attention, "needs"}, {attention, "after"}, {attention, "needs"}, {attention, "after"}}, []check.Result{{State: check.Deferred, Reason: "needs Data restore"}, held, {State: check.Deferred, Reason: "needs link2"}, held}, 1},
+		{"a need its own check defers", check.Deferred, []link{{attention, "needs"}, {attention, "after"}}, []check.Result{{State: check.Deferred, Reason: "needs Data restore"}, applied}, 0},
+		{"a link that stands ok", check.Failed, []link{{check.OK, "after"}, {attention, "after"}}, []check.Result{applied, applied}, 1},
+		{"a link its own check defers", check.OK, []link{{check.Deferred, "after"}, {attention, "after"}}, []check.Result{{State: check.Deferred, Reason: "can't be done yet"}, applied}, 0},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			all := []engine.Step{{Name: "restore", Title: "Data restore", Check: func(context.Context) check.Result {
+				return check.Result{State: tt.restore, Reason: "the disk's gone"}
+			}}}
+			done := make([]atomic.Bool, len(tt.links))
+			for i, l := range tt.links {
+				step := engine.Step{Name: fmt.Sprintf("link%d", i+1), Check: func(context.Context) check.Result {
+					switch {
+					case done[i].Load():
+						return check.Result{State: check.OK}
+					case l.stands == check.Deferred:
+						return check.Result{State: l.stands, Reason: "can't be done yet"}
+					case l.stands == check.Failed:
+						return check.Result{State: l.stands, Reason: "it broke"}
+					}
+					return check.Result{State: l.stands}
+				}, Apply: func(context.Context, check.Result) error { done[i].Store(true); return nil }}
+				ahead := &all[len(all)-1]
+				switch l.by {
+				case "before":
+					ahead.Before = []string{step.Name}
+				case "needs":
+					step.Needs = []string{ahead.Name}
+				default:
+					step.After, step.HeldBy = []string{ahead.Name}, []string{ahead.Name}
+				}
+				all = append(all, step)
+			}
+			p, err := engine.New(all...)
+			if err != nil {
+				t.Fatal(err)
+			}
+			report, err := p.Apply(t.Context(), &recorder{}, engine.Options{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			failures := 0
+			for _, res := range report.Results {
+				if res.State == check.Failed {
+					failures++
+				}
+			}
+			for i, want := range tt.want {
+				name := fmt.Sprintf("link%d", i+1)
+				if got := report.Results[name]; got.State != want.State || got.Reason != want.Reason {
+					t.Errorf("%s = %+v, want %+v", name, got, want)
+				}
+			}
+			if failures != tt.failures {
+				t.Errorf("%d failed, want %d", failures, tt.failures)
+			}
+		})
+	}
+}
+
+// HeldBack says why what comes after steps, as a held section's lines do,
+// is held back in a run that applies: those that failed first, by title,
+// one named or what held one named back; none when none did, in a run that
+// only checks, and outside a run.
+func TestHeldBack(t *testing.T) {
+	var mu sync.Mutex
+	said := map[string]string{}
+	saying := func(as string, after ...string) func(context.Context) {
+		return func(ctx context.Context) {
+			mu.Lock()
+			defer mu.Unlock()
+			said[as] = engine.HeldBack(ctx, after)
+		}
+	}
+	each := []func(context.Context){
+		saying("one failed", "restore", "brew", "cask:firefox"),
+		saying("two failed", "restore", "secret", "restore"),
+		saying("none failed", "brew", "elsewhere"),
+		saying("held back", "app", "brew"),
+	}
+	lines := func(context.Context) check.Result { return check.Result{State: check.Attention} }
+	p, err := engine.New(
+		engine.Step{Name: "restore", Title: "Data restore", Check: failing("the disk's gone")},
+		engine.Step{Name: "secret", Title: "Secrets", Check: failing("1Password doesn't answer")},
+		engine.Step{Name: "brew", Check: ok("")},
+		engine.Step{Name: "app", After: []string{"restore"}, HeldBy: []string{"restore"}, Check: lines},
+		engine.Step{Name: "lines", After: []string{"restore", "secret", "brew", "app"}, Check: func(ctx context.Context) check.Result {
+			saying("checking", "restore")(ctx)
+			return lines(ctx)
+		}, Apply: func(ctx context.Context, _ check.Result) error {
+			for _, say := range each {
+				say(ctx)
+			}
+			return nil
+		}},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.Check(t.Context(), &recorder{}, engine.Options{Only: []string{"restore", "lines"}}); err != nil {
+		t.Fatal(err)
+	}
+	if got := said["checking"]; got != "" {
+		t.Errorf("in a run that only checks, HeldBack() = %q, want none", got)
+	}
+	if _, err := p.Apply(t.Context(), &recorder{}, engine.Options{}); err != nil {
+		t.Fatal(err)
+	}
+	for as, want := range map[string]string{
+		"one failed":  "waits for Data restore, which failed",
+		"two failed":  "waits for Data restore and Secrets, which failed",
+		"none failed": "",
+		"held back":   "waits for Data restore, which failed",
+	} {
+		if got := said[as]; got != want {
+			t.Errorf("%s, HeldBack() = %q, want %q", as, got, want)
+		}
+	}
+	if got := engine.HeldBack(t.Context(), []string{"restore"}); got != "" {
+		t.Errorf("outside a run, HeldBack() = %q, want none", got)
+	}
+}
+
 // A step waiting for one thing is applied once that thing is in place,
 // while the step putting it there still runs; when it never is, it stops
 // waiting once that step has finished, and isn't applied: deferred, saying

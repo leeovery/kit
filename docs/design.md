@@ -105,8 +105,9 @@ those comments, as nothing written by hand goes without being asked.
   setting is diverged only once kit has seen it as declared: one the Mac has never had as
   declared (a new Mac, a new line) is missing when unset, or changed when set otherwise;
   applying sets either, and reconcile can adopt a changed one instead (as for power
-  settings, and any kind whose things carry a value). The record keeps, with each, the
-  value kit last saw it with as declared, or, once seen so, last wrote as declared
+  settings, which keep the same record in `power.json`, and any kind whose things carry a
+  value). The record keeps, with each, the value kit last saw it with as declared, or, once
+  seen so, last wrote as declared
   (`seen_as`, so a write no look follows, as reconcile's put back, still counts; one never
   seen waits for a look, so a write that doesn't stick is tried again, never blamed on the
   person); removing it forgets both: set otherwise while the Mac still has
@@ -144,17 +145,20 @@ those comments, as nothing written by hand goes without being asked.
   they sign with; login items after the casks and App Store apps they open.
 - **A list's lines held back:** a list's section can say, after its header, what its lines
   wait for, each as often as wanted: `--after` a step, or one of a step's things
-  (`cask:firefox`), order alone; `--secret` a secret a secrets section declares (one it
-  doesn't is a config error, failing the kind's step), which they need, and so wait for, as
-  in `[homebrew formulae --secret NAME]`. Applying installs the kind's other lines at once,
+  (`cask:firefox`); `--secret` a secret a secrets section declares (one it doesn't is a
+  config error, failing the kind's step), which they need, and so wait for, as in
+  `[homebrew formulae --secret NAME]`. Applying installs the kind's other lines at once,
   then each such section's as one command once what it waits for is in, the step saying
   meanwhile what it's waiting for; a secret that's a variable is set for that command alone,
   from `~/.secrets.zsh` as kit wrote it, never the environment kit inherited, and its value
   is hidden in whatever's said of it. A wait ends when the thing's in, when its step has
   finished without it, or when the run's stopped: without it, the section's lines stay
-  missing, saying what isn't there. Otherwise they're the list's like any other: checked,
-  listed, sorted, removed from whichever section holds them, a section going once empty
-  (but a kind's last, as above). Adding or adopting a thing whose install its kind says
+  missing, saying what isn't there. A step waited for whole that failed, or was held back
+  itself, holds them back too, as any step the config places after it is (The engine):
+  they stay missing, saying which failed ("waits for Data restore, which failed"), for the
+  next `kit apply`. Otherwise they're the list's like any other: checked, listed, sorted,
+  removed from whichever section holds them, a section going once empty (but a kind's last,
+  as above). Adding or adopting a thing whose install its kind says
   needs a secret declares it in its kind's section held for that secret, made when there's
   none, saying so; refused, before anything's installed, while the secret isn't declared for
   every Mac the line reaches, what finding out changed put back. Homebrew's: a tap's package
@@ -196,8 +200,9 @@ specific to a user, or to the moment, goes in their config: checks of their own 
 on|off <name>` (`--shared` for every Mac) changes one. A features section can say what its
 features wait for, `--after` alone, as a list's can: under `[features --after cask:app]`, as
 kit applies, the features' steps wait till the app's cask is in (installed first, as anything
-a step names is) or the casks' step has finished; a section placed after what isn't a step
-fails its features' steps, saying so. kit is built for its author's Macs: built-in support is
+a step names is) or the casks' step has finished, and a step named that failed holds them
+back, as it holds a list's lines; a section placed after what isn't a step fails its
+features' steps, saying so. kit is built for its author's Macs: built-in support is
 for the tools they use, and the switches exist because those Macs differ.
 
 **Backups.** A Mac's `[backups]` section names the backup tools it uses, a line each: the
@@ -346,9 +351,11 @@ staying to do and coming back after (the card says so, and tab then chooses no r
 to-dos at the run's end are never moved on from. A card waiting its turn is still looked at
 every few seconds: done meanwhile, it's done, the log says so, and what it held up carries
 on at once. A line with `--before` is a step of its own, raised mid-run once what it comes
-after is in, as the steps it comes before wait for it; the rest, `--after` alone only ordering
-them, come up at the run's end, after every other step, with the to-dos kit's own checks left
-(Checks). That end is a list worked through one to-do at a time, in kit's order, with no choosing:
+after is in, as the steps it comes before wait for it; the rest, `--after` alone only holding
+one back when the step it names failed (its card not put up, its item saying which failed, for
+the next `kit apply`), come up at the run's end, after every other step, with the to-dos kit's
+own checks left (Checks). That end is a list worked through one to-do at a time, in kit's
+order, with no choosing:
 kit's own that come first (restoring application settings, so the apps opened
 next start with them), then the lines not done, in order, then kit's own the rest (the backups');
 grouped, each group where its first comes (kit's own in Apps and Backups). Each is looked at
@@ -419,8 +426,9 @@ check|hourly|nightly|manual <name>` undeclares one.
 **Steps of the user's own** are set-up that's done or not, too particular to be kit's (a tool
 installed by its maker's script, a certificate authority trusted, a key imported). Each is a
 line in a `[steps]` section, in the form of the command that adds it: a name, what it does in
-quotes, then `--after <step>` (applied after that step, if it's there, or after one of a step's
-things, as in `cask:firefox`), `--before <step>`, `--secret <name>` (a secret a secrets
+quotes, then `--after <step>` (applied after that step, if it's there, and held back while it
+failed, as The engine says; or after one of a step's things, as in `cask:firefox`), `--before
+<step>` (that step held back by this one the same way), `--secret <name>` (a secret a secrets
 section declares: applied once it's in place, its script run with it set when it's a variable,
 its value hidden in what the script says), each as often as wanted, and `--sudo` (applying needs
 an administrator's password, asked for as the run starts, as for installs), as in `tool "Installs the
@@ -580,9 +588,9 @@ line that merely mentions it isn't the error; git runs in the C locale for it, a
 
 A kind becomes a step whose check compares declared with actual.
 
-**A failed step never ends the run.** It's recorded, the steps that need it are deferred with
-the reason, the rest carry on, and the summary always prints. A check that panics fails its
-step alone.
+**A failed step never ends the run.** It's recorded, the steps that need it, or that the config
+places after it, are deferred with the reason, the rest carry on, and the summary always
+prints. A check that panics fails its step alone.
 
 **The engine** orders steps so each comes after what it needs (a cycle, or a need that isn't a
 step, is refused when the pipeline is built), and starts each, in that order, once what it needs
@@ -593,6 +601,22 @@ waits for take it as done, so none waits on it while it waits on them; one of th
 refused when the pipeline is built. A step waiting for a thing no step in particular puts in
 place (a command) waits till it's there, or till the run's quiet: no step at work, none able
 to start, none about to look again at what it waits for; then each such wait ends together.
+A step the config places after another (`--after` a step, or that step's `--before` it:
+`HeldBy`) is checked once that one has finished, and, that one failed, isn't applied: it's
+deferred, saying which failed, unless it stands ok, for the next `kit apply` to try again. A
+step held back that doesn't stand ok holds back what the config places after it in turn, down
+the chain, each saying the step that failed first ("waits for Data restore, which failed"),
+as does a step deferred for a need that failed or was held back; held, a step's own check
+failing is no second failure: it's deferred, saying that after why. One that needs
+attention, a to-do or a card left open, or that its own check defers, holds nothing back, nor
+does a run that only checks, nor a step one was freed from (above), should it fail after;
+kit's own orders (git's settings after the secrets, the commits after the user's steps, the
+steps by hand last, a kind after what its descriptor names) are order alone. What waits
+partway on a step the config names, a list's held section or a `[manual]` line at the run's
+end, asks the run the same (`HeldBack`). A step fails when any one of its things does, so
+waiting for a step whole waits for every one of them (`--after brew` for every formula, one
+that doesn't download holding it back); waiting for one thing names it (`--after brew:jq`),
+held back only should that one not come.
 Applying a step that doesn't stand ok runs its apply, then its check again; a step marked to be
 always applied (the steps by hand at the run's end, which raise the rest's to-dos too) is applied
 however it stands. What a person must do by hand shows as an item while the step needs
@@ -1301,7 +1325,8 @@ and says `kit status` tells how it stands. Turning the feature off only undeclar
 of the grants that fails says it can't tell, never ok, naming Full Disk Access when sqlite3
 couldn't open the database. A snapshot declares it as its service is, as the person switched
 it, reading no grants; a feature it can't look at is left out, the rest declared, and the
-Features row on kit setup's screen says what it missed. A step whose apply needs an
+Features row on kit setup's screen says what it missed, as the Backups row does of a backup
+tool it can't look at. A step whose apply needs an
 administrator's password says so (`Admin`), and `kit apply` asks for the password as the run starts, the step waiting for the answer, and
 `kit reconcile` before anything is applied, as for the kinds whose installs need it: asked once
 at a terminal; without one, the step waits.
@@ -1897,9 +1922,11 @@ refuses a line the restore would refuse, before writing anything, and copies not
   result; and when the restore first settled.
 - **Order.** The restore waits for Homebrew's rsync and, copying from the old Mac, the secrets;
   what writes into listed paths (Claude Code's MCP servers and skills), steps declared
-  `--after restore` come after it. Linked files and prefs needn't wait, as
-  it never carries what's theirs. Everything else runs alongside, so the long copy blocks
-  nothing quick.
+  `--after restore` come after it. A restore that fails holds back what's declared
+  `--after restore` (a step, a list's section, a `[manual]` line) for the next `kit apply`;
+  MCP servers and skills, after it in kit's own order, go on. Linked files and prefs needn't
+  wait, as it never carries what's theirs. Everything else runs alongside, so the long copy
+  blocks nothing quick.
 - **No reinstall** (removed 27 Nov 2026). Projects' dependencies the backups exclude
   (`node_modules`, `vendor`) stay out of the restore, and kit never installs them again: a
   project's dependencies are needed only when the person works on it, who installs them then.

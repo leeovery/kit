@@ -50,12 +50,12 @@ func backupNames(tools []steps.BackupTool) []string {
 }
 
 // placeBackups places the step of each tool among all, the run's steps, as
-// its line says: after the steps it names, waiting for the things, checking
-// once they're in, as a step of your own does, and before the steps it
-// names. One placed after or before what isn't a step fails, saying so.
-// What the tool comes as (its Package), declared for this Mac, is waited
-// for too, as kit apply installs it, as a store's sign-in waits for its
-// driver's (cardSteps).
+// its line says: after the steps it names, held back by one failing,
+// waiting for the things, checking once they're in, as a step of your own
+// does, and before the steps it names. One placed after or before what
+// isn't a step fails, saying so. What the tool comes as (its Package),
+// declared for this Mac, is waited for too, as kit apply installs it, as a
+// store's sign-in waits for its driver's (cardSteps).
 func (r *run) placeBackups(all []engine.Step, tools []steps.BackupTool) {
 	names := stepNames(all)
 	for _, b := range tools {
@@ -74,6 +74,7 @@ func (r *run) placeBackups(all []engine.Step, tools []steps.BackupTool) {
 			continue
 		}
 		all[i].After = append(all[i].After, after...)
+		all[i].HeldBy = append(all[i].HeldBy, after...)
 		all[i].Waits = append(all[i].Waits, waits...)
 		all[i].Before = append(all[i].Before, before...)
 	}
