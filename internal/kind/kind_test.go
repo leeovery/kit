@@ -1651,3 +1651,25 @@ func TestACommandRunsAgainOnceThePasswordsGivenAgain(t *testing.T) {
 		})
 	}
 }
+
+// A watched command going quiet names its last line with the secrets its
+// context sets hidden, as runner.Hidden gives it the line.
+func TestAWatchedCommandsQuietAlertHidesItsSecrets(t *testing.T) {
+	defer kind.SetQuiet(20*time.Millisecond, 2*time.Millisecond)()
+	var logged []event.Logged
+	var mu sync.Mutex
+	ctx := event.WithLogging(context.Background(), func(l event.Logged) { mu.Lock(); logged = append(logged, l); mu.Unlock() })
+	ctx = runner.WithSecretEnv(ctx, "HOMEBREW_GITHUB_API_TOKEN=plain-words-value")
+	ctx, cancel := context.WithTimeout(ctx, 150*time.Millisecond)
+	defer cancel()
+	fake := runnertest.New(t)
+	fake.On("brew", "tap", "owner/private").Prints("cloning with plain-words-value\n").Hangs()
+	cmd, stop := kind.Watch(ctx, "tapping", runner.Command{Name: "brew", Args: []string{"tap", "owner/private"}})
+	_, _ = runner.Hidden(fake).Run(ctx, cmd)
+	stop()
+	mu.Lock()
+	defer mu.Unlock()
+	if len(logged) != 1 || !strings.HasSuffix(logged[0].Line, "; its last line: cloning with [redacted]") {
+		t.Errorf("logged %+v, want one alert naming the last line, the secret hidden", logged)
+	}
+}

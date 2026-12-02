@@ -828,16 +828,18 @@ func stepAside(face render.Face) (back func()) {
 // terminal (relay.Via); a command whose sudo asks given what asks has for
 // it (askpassFor); a gh command given the GitHub token kit-config keeps for
 // it (ghToken); each reported to sink, and its output streamed there,
-// redacted, the values of the secrets it was given too.
+// redacted, the values of the secrets it was given too; and those values
+// hidden in all it gives back (runner.Hidden).
 func (a *app) commands(path, env []string, sink event.Sink, asks func() *askpass.Server) runner.Runner {
 	exec := runner.Prepared(relay.Client(a.Runner(path, env)), askpassFor(asks))
 	observed := runner.Observed(exec, func(ctx context.Context, rep runner.Report) { sink.Emit(event.Command(ctx, rep)) }, a.Now)
 	streamed := runner.Streamed(observed, event.Changing, func(ctx context.Context, cmd runner.Command, line string) {
 		sink.Emit(event.Output{Time: a.Now(), Step: event.StepOf(ctx), Command: redact.Text(cmd.String()), Line: redact.Text(line, runner.SecretValues(ctx)...)})
 	})
-	// Outermost, so what reports and streams a gh command knows its token
-	// for a secret, to hide.
-	return gh.Authed(streamed, a.ghToken())
+	// gh.Authed outermost, so all beneath it knows a gh command's token for
+	// a secret, to hide; runner.Hidden above what reports and streams
+	// commands, so what a command gives back reaches no caller unhidden.
+	return gh.Authed(runner.Hidden(streamed), a.ghToken())
 }
 
 // askpassFor gives a command what has its sudo ask the run for an

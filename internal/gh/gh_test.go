@@ -92,15 +92,16 @@ func TestAuthedReadsTheTokenAsEachCommandStarts(t *testing.T) {
 }
 
 // The token is a secret of the command's context, for what reports it to
-// hide; and it's hidden in all the command gives back: each line it prints
-// as it runs, its output, and its errors.
+// hide; and, with runner.Hidden beneath, as kit runs gh, it's hidden in all
+// the command gives back: each line it prints as it runs, its output, and
+// its errors.
 func TestAuthedKeepsTheTokenSecret(t *testing.T) {
 	fake := runnertest.New(t)
 	fake.On("gh", "api", "user").Prints("hello " + token + "\n").PrintsToStderr("as " + token + "\n")
 	var secrets, lines []string
 	observed := runner.Observed(fake, func(ctx context.Context, _ runner.Report) { secrets = runner.SecretValues(ctx) }, time.Now)
 	cmd := runner.Command{Name: "gh", Args: []string{"api", "user"}, Lines: func(line string) { lines = append(lines, line) }}
-	res, err := gh.Authed(observed, has(token)).Run(t.Context(), cmd)
+	res, err := gh.Authed(runner.Hidden(observed), has(token)).Run(t.Context(), cmd)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -122,7 +123,7 @@ func TestAuthedHidesTheTokenAlone(t *testing.T) {
 	const listed = "gh token\tsomeone-else/gh-token\tv2.0.4\n"
 	fake := runnertest.New(t)
 	fake.On("gh", "extension", "list").Prints(listed)
-	res, err := gh.Authed(fake, has(token)).Run(t.Context(), runner.Command{Name: "gh", Args: []string{"extension", "list"}})
+	res, err := gh.Authed(runner.Hidden(fake), has(token)).Run(t.Context(), runner.Command{Name: "gh", Args: []string{"extension", "list"}})
 	if err != nil || string(res.Stdout) != listed {
 		t.Errorf("Run() = %q, %v; want %q", res.Stdout, err, listed)
 	}
@@ -133,7 +134,7 @@ func TestAuthedHidesTheTokenAlone(t *testing.T) {
 func TestAuthedLeavesASecretsOutput(t *testing.T) {
 	fake := runnertest.New(t)
 	fake.On("gh", "secret", "show").Prints(token + "\n")
-	res, err := gh.Authed(fake, has(token)).Run(t.Context(), runner.Command{Name: "gh", Args: []string{"secret", "show"}, Secret: true})
+	res, err := gh.Authed(runner.Hidden(fake), has(token)).Run(t.Context(), runner.Command{Name: "gh", Args: []string{"secret", "show"}, Secret: true})
 	if err != nil || string(res.Stdout) != token+"\n" {
 		t.Errorf("Run() = %q, %v; want its output as it printed it", res.Stdout, err)
 	}
@@ -160,7 +161,7 @@ func TestAuthedHidesTheTokenInItsErrors(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			fake := runnertest.New(t)
 			tc.script(fake.On("gh", "repo", "view"))
-			_, err := gh.Authed(fake, has(token)).Run(t.Context(), runner.Command{Name: "gh", Args: []string{"repo", "view"}})
+			_, err := gh.Authed(runner.Hidden(fake), has(token)).Run(t.Context(), runner.Command{Name: "gh", Args: []string{"repo", "view"}})
 			exit, ok := errors.AsType[*runner.ExitError](err)
 			if !ok || exit.Code != 4 {
 				t.Fatalf("error = %v, want gh's exit 4", err)

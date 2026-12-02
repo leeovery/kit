@@ -27,12 +27,11 @@ const SignedOutHint = "run gh auth login, or declare its token as a " + TokenVar
 type Token func(ctx context.Context) (value string, ok bool)
 
 // Authed returns r with each gh command run with token's value in
-// TokenVariable, set as a secret (runner.WithSecretEnv), and its exact value
-// hidden in all the command gives back (runner.Hide): the lines it prints
-// as it runs, its output (but one marked a secret, whose caller keeps it
-// whole), and its error. gh auth's commands, which
-// look after gh's own sign-in, run without it, as the token would win over
-// that sign-in; so does every other program, and gh when token has none.
+// TokenVariable, set as a secret (runner.WithSecretEnv), for a runner
+// beneath it (runner.Hidden) to hide in all the command gives back. gh
+// auth's commands, which look after gh's own sign-in, run without it, as
+// the token would win over that sign-in; so does every other program, and
+// gh when token has none.
 func Authed(r runner.Runner, token Token) runner.Runner {
 	return authed{runner: r, token: token}
 }
@@ -65,17 +64,6 @@ func (a authed) Environ(ctx context.Context, cmd runner.Command) ([]string, bool
 }
 
 func (a authed) Run(ctx context.Context, cmd runner.Command) (runner.Result, error) {
-	ctx, value := a.given(ctx, cmd)
-	if value == "" {
-		return a.runner.Run(ctx, cmd)
-	}
-	if lines := cmd.Lines; lines != nil {
-		cmd.Lines = func(line string) { lines(runner.Hide(line, value)) }
-	}
-	res, err := a.runner.Run(ctx, cmd)
-	res.Stderr = []byte(runner.Hide(string(res.Stderr), value))
-	if !cmd.Secret {
-		res.Stdout = []byte(runner.Hide(string(res.Stdout), value))
-	}
-	return res, runner.HideIn(err, value)
+	ctx, _ = a.given(ctx, cmd)
+	return a.runner.Run(ctx, cmd)
 }
