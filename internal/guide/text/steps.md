@@ -16,13 +16,13 @@ to fill in. The line in `[steps]` reads as the command wrote it:
 
 - `--after` a step it's applied after, by its name as kit status shows it,
   or one of a step's things, as in cask:firefox: it waits till that thing
-  is installed, or its step has finished. A step it names that fails holds
-  it back: it isn't applied that run, and says which failed. A step of
-  kit's kinds that this Mac doesn't use is no wait at all; any other step
-  this Mac's run hasn't, as prefs without kit prefs on, fails the step at
-  once, saying so.
+  is installed, or its step has finished. A step it names that fails, or
+  is held back itself, holds it back: it isn't applied that run, and says
+  which step failed. A step of kit's kinds that this Mac doesn't use is no
+  wait at all; any other step this Mac's run hasn't, as prefs without kit
+  prefs on, fails the step at once, saying so.
 - `--before` a step that's applied after it, and held back should this one
-  fail.
+  fail or be held back.
 - `--secret` a secret it needs, by what it fills, declared in a secrets
   section: its apply waits till the secret has synced, and runs with it set
   when it's a variable.

@@ -844,9 +844,74 @@ func TestAFailedStepHoldsBackWhatItHolds(t *testing.T) {
 	})
 }
 
+// A step held back holds back what it holds in turn, down a chain, each
+// saying the step that failed first, as a step that failed would: by its
+// own --after, or by --before. A link that stands ok, or that its own
+// check defers, holds nothing back after it.
+func TestAHoldCarriesDownAChain(t *testing.T) {
+	const why = "waits for Data restore, which failed"
+	held := check.Result{State: check.Deferred, Reason: why}
+	applied := check.Result{State: check.OK}
+	for _, tt := range []struct {
+		name    string
+		restore check.State
+		// stands are how each link's check finds it before it's applied,
+		// each placed after the one before it, the first after the restore.
+		stands []check.State
+		before bool
+		want   []check.Result
+	}{
+		{"two links", check.Failed, []check.State{check.Attention, check.Attention}, false, []check.Result{held, held}},
+		{"three links", check.Failed, []check.State{check.Attention, check.Attention, check.Attention}, false, []check.Result{held, held, held}},
+		{"three links, by --before", check.Failed, []check.State{check.Attention, check.Attention, check.Attention}, true, []check.Result{held, held, held}},
+		{"a link that stands ok", check.Failed, []check.State{check.OK, check.Attention}, false, []check.Result{applied, applied}},
+		{"a link its own check defers", check.OK, []check.State{check.Deferred, check.Attention}, false, []check.Result{{State: check.Deferred, Reason: "can't be done yet"}, applied}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			all := []engine.Step{{Name: "restore", Title: "Data restore", Check: func(context.Context) check.Result {
+				return check.Result{State: tt.restore, Reason: "the disk's gone"}
+			}}}
+			done := make([]atomic.Bool, len(tt.stands))
+			for i, stands := range tt.stands {
+				link := engine.Step{Name: fmt.Sprintf("link%d", i+1), Check: func(context.Context) check.Result {
+					switch {
+					case done[i].Load():
+						return check.Result{State: check.OK}
+					case stands == check.Deferred:
+						return check.Result{State: stands, Reason: "can't be done yet"}
+					}
+					return check.Result{State: stands}
+				}, Apply: func(context.Context, check.Result) error { done[i].Store(true); return nil }}
+				ahead := &all[len(all)-1]
+				if tt.before {
+					ahead.Before = []string{link.Name}
+				} else {
+					link.After, link.HeldBy = []string{ahead.Name}, []string{ahead.Name}
+				}
+				all = append(all, link)
+			}
+			p, err := engine.New(all...)
+			if err != nil {
+				t.Fatal(err)
+			}
+			report, err := p.Apply(t.Context(), &recorder{}, engine.Options{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			for i, want := range tt.want {
+				name := fmt.Sprintf("link%d", i+1)
+				if got := report.Results[name]; got.State != want.State || got.Reason != want.Reason {
+					t.Errorf("%s = %+v, want %+v", name, got, want)
+				}
+			}
+		})
+	}
+}
+
 // HeldBack says why what comes after steps, as a held section's lines do,
-// is held back in a run that applies: those that failed, by title; none
-// when none did, in a run that only checks, and outside a run.
+// is held back in a run that applies: those that failed first, by title,
+// one named or what held one named back; none when none did, in a run that
+// only checks, and outside a run.
 func TestHeldBack(t *testing.T) {
 	var mu sync.Mutex
 	said := map[string]string{}
@@ -861,13 +926,15 @@ func TestHeldBack(t *testing.T) {
 		saying("one failed", "restore", "brew", "cask:firefox"),
 		saying("two failed", "restore", "secret", "restore"),
 		saying("none failed", "brew", "elsewhere"),
+		saying("held back", "app", "brew"),
 	}
 	lines := func(context.Context) check.Result { return check.Result{State: check.Attention} }
 	p, err := engine.New(
 		engine.Step{Name: "restore", Title: "Data restore", Check: failing("the disk's gone")},
 		engine.Step{Name: "secret", Title: "Secrets", Check: failing("1Password doesn't answer")},
 		engine.Step{Name: "brew", Check: ok("")},
-		engine.Step{Name: "lines", After: []string{"restore", "secret", "brew"}, Check: func(ctx context.Context) check.Result {
+		engine.Step{Name: "app", After: []string{"restore"}, HeldBy: []string{"restore"}, Check: lines},
+		engine.Step{Name: "lines", After: []string{"restore", "secret", "brew", "app"}, Check: func(ctx context.Context) check.Result {
 			saying("checking", "restore")(ctx)
 			return lines(ctx)
 		}, Apply: func(ctx context.Context, _ check.Result) error {
@@ -893,6 +960,7 @@ func TestHeldBack(t *testing.T) {
 		"one failed":  "waits for Data restore, which failed",
 		"two failed":  "waits for Data restore and Secrets, which failed",
 		"none failed": "",
+		"held back":   "waits for Data restore, which failed",
 	} {
 		if got := said[as]; got != want {
 			t.Errorf("%s, HeldBack() = %q, want %q", as, got, want)

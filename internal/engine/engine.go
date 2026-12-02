@@ -59,9 +59,10 @@ type Step struct {
 	After, Before []string
 	// HeldBy are those of its After that hold it back should one fail, as
 	// the config's --after has them: it's checked once they've finished, but,
-	// one of them failed, not applied, deferred unless it stands ok, saying
-	// which (HeldBack). One that needs attention holds nothing back, nor does
-	// a run that only checks.
+	// one of them failed, or was held back itself and doesn't stand ok, not
+	// applied, deferred unless it stands ok, saying which failed first
+	// (HeldBack). One that needs attention, or is deferred by its own check,
+	// holds nothing back, nor does a run that only checks.
 	HeldBy []string
 	// Waits are things it's applied after, one at a time: each one of
 	// another step's things, waited for until it's in place, or until that
@@ -668,6 +669,7 @@ func (p *Pipeline) run(ctx context.Context, sink event.Sink, opts Options, apply
 		putting:  make(map[string]map[string]bool),
 		freed:    make(map[string]map[string]bool),
 		looks:    make(map[*look]bool),
+		holding:  make(map[string][]string),
 	}
 	for _, s := range steps {
 		d.over[s.Name] = make(chan struct{})
@@ -713,6 +715,9 @@ type dispatch struct {
 	// over are closed as each step finishes, for a step waiting on one of
 	// its things.
 	over map[string]chan struct{}
+	// holding are, for each step held back as it started, the steps that
+	// failed first holding it, by title (HeldBy).
+	holding map[string][]string
 	// away are how many steps have given their jobs up while they wait for
 	// a person (Release), who may put in place what others wait for;
 	// putting, for each step, the things it says it's putting in place, not
@@ -953,7 +958,11 @@ func (d *dispatch) startReady(ctx context.Context, steps []Step, running *int, j
 		d.started[s.Name] = true
 		*running++
 		progressed = true
-		held := d.heldBack(s.HeldBy)
+		failed := d.failedAhead(s.HeldBy)
+		if len(failed) > 0 {
+			d.holding[s.Name] = failed
+		}
+		held := heldBack(failed)
 		go func() {
 			began := d.now()
 			j := &job{d: d, step: s.Name}
@@ -1109,30 +1118,49 @@ func Finished(ctx context.Context) []StepResult {
 
 // HeldBack is why what comes after the steps named, as a held section's
 // lines or a [manual] line do, is held back in the run ctx is a step of, as
-// a step's HeldBy hold it: those of them that failed, by title, as in
-// "waits for Data restore, which failed"; "" when none did, outside a run,
-// or in one that only checks.
+// a step's HeldBy hold it: the steps that failed first, by title, as in
+// "waits for Data restore, which failed", whether one named failed or was
+// held back by them; "" when none was, outside a run, or in one that only
+// checks.
 func HeldBack(ctx context.Context, after []string) string {
 	d, ok := running(ctx)
 	if !ok {
 		return ""
 	}
-	var held string
-	d.inLoop(func() { held = d.heldBack(after) })
-	return held
+	var failed []string
+	d.inLoop(func() { failed = d.failedAhead(after) })
+	return heldBack(failed)
 }
 
-// heldBack is HeldBack, on the dispatcher's goroutine.
-func (d *dispatch) heldBack(after []string) string {
+// failedAhead are the titles of the steps that failed first, holding back
+// what comes after the steps named, in a run that applies: each named that
+// failed, or, held back itself and not standing ok, those holding it, on
+// the dispatcher's goroutine.
+func (d *dispatch) failedAhead(after []string) []string {
 	if !d.apply {
-		return ""
+		return nil
 	}
 	var failed []string
 	for _, name := range after {
-		if title := d.titles[name]; d.results[name].State == check.Failed && !slices.Contains(failed, title) {
-			failed = append(failed, title)
+		var titles []string
+		switch stood := d.results[name].State; {
+		case len(d.holding[name]) > 0 && (stood == check.Deferred || stood == check.Failed):
+			titles = d.holding[name]
+		case stood == check.Failed:
+			titles = []string{d.titles[name]}
+		}
+		for _, title := range titles {
+			if !slices.Contains(failed, title) {
+				failed = append(failed, title)
+			}
 		}
 	}
+	return failed
+}
+
+// heldBack is why what waits for the steps failed, by title, is held back:
+// "" for none.
+func heldBack(failed []string) string {
 	if len(failed) == 0 {
 		return ""
 	}

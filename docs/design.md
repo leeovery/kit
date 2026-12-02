@@ -153,8 +153,8 @@ those comments, as nothing written by hand goes without being asked.
   from `~/.secrets.zsh` as kit wrote it, never the environment kit inherited, and its value
   is hidden in whatever's said of it. A wait ends when the thing's in, when its step has
   finished without it, or when the run's stopped: without it, the section's lines stay
-  missing, saying what isn't there. A step waited for whole that failed holds them back
-  too, as any step the config places after it is (The engine): they stay missing, saying
+  missing, saying what isn't there. A step waited for whole that failed, or was held back
+  itself, holds them back too, as any step the config places after it is (The engine): they stay missing, saying
   which failed ("waits for Data restore, which failed"), for the next `kit apply`.
   Otherwise they're the list's like any other: checked, listed, sorted, removed from whichever section holds them, a section going once empty
   (but a kind's last, as above). Adding or adopting a thing whose install its kind says
@@ -601,9 +601,11 @@ place (a command) waits till it's there, or till the run's quiet: no step at wor
 to start, none about to look again at what it waits for; then each such wait ends together.
 A step the config places after another (`--after` a step, or that step's `--before` it:
 `HeldBy`) is checked once that one has finished, and, that one failed, isn't applied: it's
-deferred, saying which failed, unless it stands ok, for the next `kit apply` to try again. One
-that needs attention, a to-do or a card left open, holds nothing back, nor does a run that
-only checks; kit's own orders (git's settings after the secrets, the commits after the user's
+deferred, saying which failed, unless it stands ok, for the next `kit apply` to try again. A
+step held back that doesn't stand ok holds back what the config places after it in turn, down
+the chain, each saying the step that failed first ("waits for Data restore, which failed").
+One that needs attention, a to-do or a card left open, or that its own check defers, holds
+nothing back, nor does a run that only checks; kit's own orders (git's settings after the secrets, the commits after the user's
 steps, the steps by hand last, a kind after what its descriptor names) are order alone. What
 waits partway on a step the config names, a list's held section or a `[manual]` line at the
 run's end, asks the run the same (`HeldBack`).

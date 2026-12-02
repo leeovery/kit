@@ -52,8 +52,10 @@ unapplied.
 A step that fails holds back what kit-config places after it: a step
 `--after` it, or one it's `--before`, a list section's lines and a
 `[manual]` line `--after` it aren't applied that run, each saying which
-step failed, and the next kit apply tries again. One that ends needing
-attention holds nothing back, and nor do kit's own orders.
+step failed, and the next kit apply tries again. A step held back holds
+back what's placed after it in turn, down the chain, naming the step that
+failed. One that ends needing attention holds nothing back, and nor do
+kit's own orders.
 
 Partway through:
 
