@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.9] - 2026-12-02
+
+🔧 Changed
+- Finder window-position settings are now ignored more broadly in defaults tracking — any window location preference is treated as noise, not just the two previously listed.
+
 ## [0.6.8] - 2026-12-02
 
 A failed step now holds back the steps that come after it, instead of letting them run on regardless.
