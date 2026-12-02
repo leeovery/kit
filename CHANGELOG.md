@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.6] - 2026-12-02
+
+✨ Added
+
+- kit's gh commands use the `GH_TOKEN` secret declared for your Mac — gh needs no sign-in of its own, including on the hourly run.
+
+🔧 Changed
+
+- The "gh isn't signed in" error now also suggests declaring a `GH_TOKEN` secret.
+
+🐛 Fixed
+
+- Secret values no longer leak into command output, errors or logs, including when one secret contains another.
+
 ## [0.6.5] - 2026-12-01
 
 ✨ Added
