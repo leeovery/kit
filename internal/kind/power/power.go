@@ -1,8 +1,9 @@
 // Package power is the Mac's power settings as a kind: each declared in a
 // [power settings] section in pmset's form (-c sleep 0), compared with what
 // pmset says, and applied through sudo. As with macOS settings, a
-// setting kit has seen as declared and that differs now was changed on the
-// Mac, so applying leaves it for kit reconcile.
+// setting kit has seen as declared and that differs now from what kit last
+// saw it as was changed on the Mac, so applying leaves it for kit
+// reconcile; one whose line changed while the Mac kept that is set anew.
 package power
 
 import (
@@ -12,6 +13,7 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/leeovery/kit/internal/config"
 	"github.com/leeovery/kit/internal/kind"
@@ -20,11 +22,15 @@ import (
 )
 
 // recordName names kit's record of the power settings it has seen as
-// declared.
+// declared, and the value it last saw each as.
 const recordName = "power.json"
 
 type record struct {
+	// Seen are the declared settings kit has seen as declared, by name.
 	Seen map[string]bool `json:"seen,omitempty"`
+	// SeenAs is each declared setting's value as kit last saw it on the
+	// Mac as declared, or last set it so, by name.
+	SeenAs map[string]string `json:"seen_as,omitempty"`
 }
 
 // sections are pmset -g custom's headings, by the source they're for.
@@ -44,9 +50,12 @@ type Power struct {
 	run      runner.Runner
 	stateDir string
 	declared map[string]string
-	// seen are the declared settings kit has seen as declared.
-	seen  map[string]bool
-	admin func(ctx context.Context) bool
+	// diverged are the declared settings changed on the Mac since kit saw
+	// them as declared, as its last look found them, under mu: a wait
+	// looks while the kind's step compares.
+	diverged map[string]bool
+	mu       sync.Mutex
+	admin    func(ctx context.Context) bool
 }
 
 // kindName names the kind.
@@ -82,8 +91,15 @@ func (p *Power) Program() string { return "pmset" }
 func (p *Power) Verb() string { return "set" }
 
 // Diverges reports whether a setting set otherwise was changed on purpose:
-// whether kit has seen it as declared before.
-func (p *Power) Diverges(name string) bool { return p.seen[name] }
+// whether kit has seen it as declared before, and the Mac has changed since
+// kit last saw it so. One never seen so (a new Mac, a newly declared line),
+// or whose line has changed while the Mac kept what kit last saw declared,
+// is set as declared by applying.
+func (p *Power) Diverges(name string) bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.diverged[name]
+}
 
 // Values reads each setting's declared value.
 func (p *Power) Values(list config.List) (config.List, error) {
@@ -195,16 +211,24 @@ func (p *Power) Installed(ctx context.Context) ([]kind.Installed, error) {
 		if rec.Seen == nil {
 			rec.Seen = map[string]bool{}
 		}
+		if rec.SeenAs == nil {
+			rec.SeenAs = map[string]string{}
+		}
+		diverged := map[string]bool{}
 		for _, name := range slices.Sorted(maps.Keys(p.declared)) {
 			v, ok := actual(settings, name)
 			if ok && v == p.declared[name] {
-				rec.Seen[name] = true
+				rec.Seen[name], rec.SeenAs[name] = true, v
 			}
+			seenAs, kept := rec.SeenAs[name]
+			diverged[name] = rec.Seen[name] && (!ok || !kept || v != seenAs)
 			if ok || rec.Seen[name] {
 				out = append(out, kind.Installed{Name: name, Explicit: true})
 			}
 		}
-		p.seen = maps.Clone(rec.Seen)
+		p.mu.Lock()
+		p.diverged = diverged
+		p.mu.Unlock()
 	})
 	return out, err
 }
@@ -258,9 +282,12 @@ func flag(name string) string {
 	return "-a"
 }
 
-// Install sets each declared setting, through sudo.
+// Install sets each declared setting, through sudo. One kit has seen as
+// declared is seen as it's set, as reconcile's putting it back has no look
+// after; one never seen waits for a look to find the setting took.
 func (p *Power) Install(ctx context.Context, names []string) error {
 	var errs []error
+	var set []string
 	for _, name := range names {
 		value, ok := p.declared[name]
 		if !ok {
@@ -274,14 +301,36 @@ func (p *Power) Install(ctx context.Context, names []string) error {
 		})
 		if err != nil {
 			errs = append(errs, fmt.Errorf("%s: %w", name, err))
+			continue
 		}
+		set = append(set, name)
+	}
+	if len(set) > 0 {
+		errs = append(errs, state.Update(p.stateDir, recordName, func(rec *record) {
+			if rec.SeenAs == nil {
+				rec.SeenAs = map[string]string{}
+			}
+			for _, name := range set {
+				if rec.Seen[name] {
+					rec.SeenAs[name] = p.declared[name]
+				}
+			}
+		}))
 	}
 	return errors.Join(errs...)
 }
 
-// Remove leaves each setting as it is: a power setting has no unset state,
-// so undeclaring one leaves the Mac's value.
-func (p *Power) Remove(context.Context, []string) error { return nil }
+// Remove leaves each setting as it is, as a power setting has no unset
+// state, so undeclaring one leaves the Mac's value; kit forgets having seen
+// it as declared, so a line declaring it again is set.
+func (p *Power) Remove(_ context.Context, names []string) error {
+	return state.Update(p.stateDir, recordName, func(rec *record) {
+		for _, name := range names {
+			delete(rec.Seen, name)
+			delete(rec.SeenAs, name)
+		}
+	})
+}
 
 // NeedsAdmin is names: pmset needs root.
 func (p *Power) NeedsAdmin(_ context.Context, names []string) ([]string, error) {

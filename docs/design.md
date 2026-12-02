@@ -105,8 +105,9 @@ those comments, as nothing written by hand goes without being asked.
   setting is diverged only once kit has seen it as declared: one the Mac has never had as
   declared (a new Mac, a new line) is missing when unset, or changed when set otherwise;
   applying sets either, and reconcile can adopt a changed one instead (as for power
-  settings, and any kind whose things carry a value). The record keeps, with each, the
-  value kit last saw it with as declared, or, once seen so, last wrote as declared
+  settings, which keep the same record in `power.json`, and any kind whose things carry a
+  value). The record keeps, with each, the value kit last saw it with as declared, or, once
+  seen so, last wrote as declared
   (`seen_as`, so a write no look follows, as reconcile's put back, still counts; one never
   seen waits for a look, so a write that doesn't stick is tried again, never blamed on the
   person); removing it forgets both: set otherwise while the Mac still has
