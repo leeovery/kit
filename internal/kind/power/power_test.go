@@ -369,3 +369,22 @@ func TestALineTakenOutByHandThenDeclaredAgainIsSet(t *testing.T) {
 		t.Errorf("declared again, items = %q, want %q", got, want)
 	}
 }
+
+// A look before the declared values are read, as by a kit that hasn't read
+// kit-config yet, can't tell what's declared no more, so it forgets
+// nothing: a setting kit saw, changed on the Mac since, is still diverged.
+func TestALookBeforeTheValuesAreReadForgetsNothing(t *testing.T) {
+	fake := runnertest.New(t)
+	state := t.TempDir()
+	p := power.New(fake, state)
+	fake.On("pmset", "-g", "custom").Prints(strings.Replace(laptop, "%s", "0", 1))
+	items(t, p, declare(t, p, "0"))
+	unread := power.New(fake, state)
+	if _, err := unread.Installed(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	fake.On("pmset", "-g", "custom").Prints(strings.Replace(laptop, "%s", "5", 1))
+	if got, want := items(t, unread, declare(t, unread, "0")), []string{"charger:sleep diverged set to 5"}; !slices.Equal(got, want) {
+		t.Errorf("items = %q, want %q", got, want)
+	}
+}

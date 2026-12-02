@@ -49,6 +49,8 @@ const (
 type Power struct {
 	run      runner.Runner
 	stateDir string
+	// declared are the declared values, by name: nil till they're read
+	// (Values), as a look before then can't tell what's declared no more.
 	declared map[string]string
 	// diverged are the declared settings changed on the Mac since kit saw
 	// them as declared, as its last look found them, under mu: a wait
@@ -81,7 +83,7 @@ var Descriptor = kind.Descriptor{
 // New returns the power settings, run through run, with kit's records in
 // stateDir.
 func New(run runner.Runner, stateDir string) *Power {
-	return &Power{run: run, stateDir: stateDir, declared: map[string]string{}}
+	return &Power{run: run, stateDir: stateDir}
 }
 
 func (p *Power) Name() string    { return kindName }
@@ -200,9 +202,9 @@ func actual(settings map[string]string, name string) (string, bool) {
 }
 
 // Installed lists the declared settings pmset shows, and those kit has seen
-// as declared before. kit forgets those it saw that are declared no more,
-// as removing them does, a line taken out by hand included: declared
-// again, one is set.
+// as declared before. Once the declared values are read, kit forgets those
+// it saw that are declared no more, as removing them does, a line taken out
+// by hand included: declared again, one is set.
 func (p *Power) Installed(ctx context.Context) ([]kind.Installed, error) {
 	settings, err := p.settings(ctx, slices.Collect(maps.Keys(p.declared)))
 	if err != nil {
@@ -218,7 +220,7 @@ func (p *Power) Installed(ctx context.Context) ([]kind.Installed, error) {
 		}
 		undeclared := func(name string) bool {
 			_, ok := p.declared[name]
-			return !ok
+			return p.declared != nil && !ok
 		}
 		maps.DeleteFunc(rec.Seen, func(name string, _ bool) bool { return undeclared(name) })
 		maps.DeleteFunc(rec.SeenAs, func(name, _ string) bool { return undeclared(name) })
