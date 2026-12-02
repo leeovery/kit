@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/leeovery/kit/internal/gh"
 	"github.com/leeovery/kit/internal/runner"
 )
 
@@ -51,7 +52,7 @@ func (r Repo) Place(ctx context.Context, url string) (Place, error) {
 	}
 	res, err := r.Run.Run(ctx, runner.Command{Name: "gh", Args: []string{"repo", "view", "https://github.com/" + repo, "--json", "visibility", "--jq", ".visibility"}})
 	if exit, ok := errors.AsType[*runner.ExitError](err); ok && exit.Code == ghSignedOut {
-		return Place{}, errors.New("gh isn't signed in to GitHub: run gh auth login")
+		return Place{}, errors.New("gh isn't signed in to GitHub: " + gh.SignedOutHint)
 	}
 	if err != nil {
 		return Place{}, fmt.Errorf("couldn't ask GitHub: %w", err)

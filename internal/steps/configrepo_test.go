@@ -176,7 +176,7 @@ func TestConfigPrivate(t *testing.T) {
 				remotes(f, "origin\n", usual+"\n", usual)
 				f.On("gh", view("someone/kit-config")...).Exits(4).PrintsToStderr("To get started with GitHub CLI, please run:  gh auth login\nAlternatively, populate the GH_TOKEN environment variable with a GitHub API authentication token.\n")
 			},
-			want: check.Result{State: check.Failed, Reason: "gh isn't signed in to GitHub: run gh auth login"},
+			want: check.Result{State: check.Failed, Reason: "gh isn't signed in to GitHub: run gh auth login, or declare its token as a GH_TOKEN secret"},
 		},
 		{
 			name: "outside a repository",

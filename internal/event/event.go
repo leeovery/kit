@@ -477,7 +477,7 @@ func Command(ctx context.Context, rep runner.Report, secrets ...string) CommandR
 		e.Stdout = fmt.Sprintf("(a secret, %d bytes, not kept)", len(rep.Result.Stdout))
 	}
 	if rep.Err != nil {
-		e.Error = redact.Text(rep.Err.Error(), secrets...)
+		e.Error = redact.Text(runner.HideIn(rep.Err, secrets...).Error(), secrets...)
 	}
 	return e
 }

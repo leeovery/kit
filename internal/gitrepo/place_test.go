@@ -88,7 +88,7 @@ func TestPlaceRefusesTheRest(t *testing.T) {
 func TestPlaceFails(t *testing.T) {
 	fake := runnertest.New(t)
 	fake.On("gh", visibilityOf("someone/kit-config")...).Exits(4).PrintsToStderr("To get started with GitHub CLI, please run:  gh auth login\n")
-	if _, err := (gitrepo.Repo{Dir: dir, Run: fake}).Place(context.Background(), "git@github.com:someone/kit-config.git"); err == nil || err.Error() != "gh isn't signed in to GitHub: run gh auth login" {
+	if _, err := (gitrepo.Repo{Dir: dir, Run: fake}).Place(context.Background(), "git@github.com:someone/kit-config.git"); err == nil || err.Error() != "gh isn't signed in to GitHub: run gh auth login, or declare its token as a GH_TOKEN secret" {
 		t.Errorf("Place(), gh signed out = %v", err)
 	}
 

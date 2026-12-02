@@ -5,6 +5,7 @@ import (
 	"errors"
 	"maps"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -97,6 +98,20 @@ func TestCommandHidesTheSecretsItsContextSets(t *testing.T) {
 	}
 	if e != want {
 		t.Errorf("Command() = %+v\nwant %+v", e, want)
+	}
+}
+
+// A secret on the last line a failing command printed is hidden in its
+// error whole, even where the line is long enough that the error cuts it
+// short: no start of it left.
+func TestCommandHidesASecretItsErrorCutShort(t *testing.T) {
+	const value = "plain-words-value"
+	ctx := runner.WithSecretEnv(context.Background(), "HOMEBREW_GITHUB_API_TOKEN="+value)
+	stderr := strings.Repeat("x", 195) + value + "\n"
+	cmd := runner.Command{Name: "brew", Args: []string{"install", "owner/tap/tool"}}
+	rep := runner.Report{Command: cmd, Result: runner.Result{Stderr: []byte(stderr), ExitCode: 1}, Err: runner.NewExitError(cmd.String(), 1, []byte(stderr))}
+	if e := event.Command(ctx, rep); strings.Contains(e.Error, value[:5]) || !strings.Contains(e.Error, "exited 1") {
+		t.Errorf("Command()'s error = %q; want its exit, and no start of the secret", e.Error)
 	}
 }
 

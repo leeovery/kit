@@ -3,7 +3,9 @@
 package redact
 
 import (
+	"cmp"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -29,10 +31,8 @@ var (
 // npm's credentials and an address's password or token replaced by
 // Placeholder.
 func Text(text string, secrets ...string) string {
-	for _, secret := range secrets {
-		if secret != "" {
-			text = strings.ReplaceAll(text, secret, Placeholder)
-		}
+	for _, secret := range longestFirst(secrets) {
+		text = strings.ReplaceAll(text, secret, Placeholder)
 	}
 	text = npmAuth.ReplaceAllString(text, "${1}=${2}"+Placeholder)
 	text = userinfo.ReplaceAllStringFunc(text, hideUserinfo)
@@ -42,6 +42,14 @@ func Text(text string, secrets ...string) string {
 		}
 		return Placeholder
 	})
+}
+
+// longestFirst is secrets without the empty ones, longest first, so a
+// secret that holds another is hidden whole, not round the shorter one.
+func longestFirst(secrets []string) []string {
+	out := slices.DeleteFunc(slices.Clone(secrets), func(s string) bool { return s == "" })
+	slices.SortFunc(out, func(a, b string) int { return cmp.Compare(len(b), len(a)) })
+	return out
 }
 
 // hideUserinfo is match, an address up to its userinfo's @, its password

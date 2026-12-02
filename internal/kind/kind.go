@@ -888,7 +888,7 @@ func install(ctx context.Context, k Kind, declared config.List, names, env []str
 	case err == nil:
 		return nil
 	case engine.IsNotYet(err) && len(values) > 0:
-		return engine.NotYet(redact.Text(err.Error(), values...))
+		return engine.NotYet(redact.Text(runner.HideIn(err, values...).Error(), values...))
 	case engine.IsNotYet(err):
 		// Held back, not failed: it says why in its own words.
 		return err
@@ -909,7 +909,7 @@ func install(ctx context.Context, k Kind, declared config.List, names, env []str
 		err = fmt.Errorf("couldn't install %s: %w", strings.Join(left, ", "), err)
 	}
 	if values := runner.SecretValues(installing); len(values) > 0 {
-		return errors.New(redact.Text(engine.Reason(err), values...))
+		return errors.New(redact.Text(engine.Reason(runner.HideIn(err, values...)), values...))
 	}
 	return err
 }

@@ -218,7 +218,13 @@ func (s *Secrets) path(sec Secret) string {
 
 // envLines are ~/.secrets.zsh's exports, by name, each its whole line.
 func (s *Secrets) envLines() (map[string]string, []string, error) {
-	f, err := os.Open(filepath.Join(s.home, EnvFile))
+	return envLines(s.home)
+}
+
+// envLines are the exports of EnvFile under home, by name, each its whole
+// line.
+func envLines(home string) (map[string]string, []string, error) {
+	f, err := os.Open(filepath.Join(home, EnvFile))
 	if errors.Is(err, fs.ErrNotExist) {
 		return map[string]string{}, nil, nil
 	}
@@ -286,7 +292,13 @@ func (s *Secrets) Has(ctx context.Context, name string) bool {
 // wrote it, syncing: ok is false when it holds none. It asks no store
 // anything, and reads no environment.
 func (s *Secrets) Variable(name string) (value string, ok bool, err error) {
-	lines, _, err := s.envLines()
+	return Variable(s.home, name)
+}
+
+// Variable is Secrets' Variable for the person whose home is home, with no
+// secrets' kind to hand.
+func Variable(home, name string) (value string, ok bool, err error) {
+	lines, _, err := envLines(home)
 	if err != nil {
 		return "", false, err
 	}
