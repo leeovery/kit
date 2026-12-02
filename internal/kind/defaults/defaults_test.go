@@ -287,6 +287,8 @@ func TestMacOSsOwnBookkeepingIsNoise(t *testing.T) {
 		{"Mission Control's tooltips shown", "com.apple.controlcenter", "missionControlTooltipCount", "NSStatusItem Visible Bluetooth"},
 		{"where the Bin's progress window was", "com.apple.finder", "EmptyTrashProgressWindowLocation", "ShowPathbar"},
 		{"where the view options window was", "com.apple.finder", "ViewOptionsWindow.Location", "ShowPathbar"},
+		{"where the copy window was", "com.apple.finder", "CopyProgressWindowLocation", "ShowPathbar"},
+		{"where the preferences window was", "com.apple.finder", "FXPreferencesWindow.Location", "ShowPathbar"},
 		{"the sidebar's width", "com.apple.finder", "SidebarWidth2", "ShowPathbar"},
 		{"the version of the Downloads folder's view", "com.apple.finder", "DownloadsFolderListViewSettingsVersion", "ShowPathbar"},
 	}

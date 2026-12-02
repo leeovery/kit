@@ -101,7 +101,7 @@ var noise = map[string][]string{
 		"FXSyncExtensionToolbarItems*",
 		// Where its windows last were, how wide the sidebar was, and the
 		// version of the Downloads folder's view.
-		"EmptyTrashProgressWindowLocation", "ViewOptionsWindow.Location", "SidebarWidth2", "DownloadsFolderListViewSettingsVersion",
+		"*WindowLocation", "*Window.Location", "SidebarWidth2", "DownloadsFolderListViewSettingsVersion",
 	},
 }
 

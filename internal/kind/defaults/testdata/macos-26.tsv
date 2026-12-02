@@ -188,7 +188,7 @@ kept	integer	com.apple.driver.AppleBluetoothMultitouch.trackpad	USBMouseStopsTra
 own	bool	com.apple.driver.AppleBluetoothMultitouch.trackpad	UserPreferences
 own	integer	com.apple.driver.AppleBluetoothMultitouch.trackpad	version
 noise	dict	com.apple.finder	ComputerViewSettings
-own	string	com.apple.finder	CopyProgressWindowLocation
+noise	string	com.apple.finder	CopyProgressWindowLocation
 own	string	com.apple.finder	DataSeparatedDisplayNameCache
 kept	dict	com.apple.finder	DesktopViewSettings
 noise	integer	com.apple.finder	DownloadsFolderListViewSettingsVersion
@@ -216,7 +216,7 @@ own	bool	com.apple.finder	FXICloudDriveEnabled
 own	bool	com.apple.finder	FXICloudLoggedIn
 own	dict	com.apple.finder	FXInfoPanesExpanded
 own	string	com.apple.finder	FXLastSearchScope
-own	string	com.apple.finder	FXPreferencesWindow.Location
+noise	string	com.apple.finder	FXPreferencesWindow.Location
 kept	string	com.apple.finder	FXPreferredGroupBy
 kept	string	com.apple.finder	FXPreferredSearchViewStyle
 own	string	com.apple.finder	FXPreferredSearchViewStyleVersion
@@ -234,7 +234,7 @@ kept	array	com.apple.finder	FavoriteTagNames
 noise	dict	com.apple.finder	ICloudViewSettings
 noise	bool	com.apple.finder	LastTrashState
 own	dict	com.apple.finder	MeetingRoomViewSetting
-own	string	com.apple.finder	MountProgressWindowLocation
+noise	string	com.apple.finder	MountProgressWindowLocation
 noise	string	com.apple.finder	NSNavPanelExpandedSizeForOpenMode
 noise	data	com.apple.finder	NSOSPLastRootDirectory
 noise	dict	com.apple.finder	NSToolbar Configuration Browser
