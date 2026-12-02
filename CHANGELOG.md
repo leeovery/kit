@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.8] - 2026-12-02
+
+A failed step now holds back the steps that come after it, instead of letting them run on regardless.
+
+🔧 Changed
+- A step that fails now holds back steps placed `--after` it or `--before` by another, list sections with `--after`, and `[manual]` lines — they're skipped that run, say which step failed, and are retried on the next `kit apply`.
+- A failed restore now holds back only what's declared `--after restore` — MCP servers and skills carry on.
+- Power settings now follow a changed line in kit-config at the next `kit apply`, as macOS defaults do, while drift on the Mac is still left for `kit reconcile`.
+
+🐛 Fixed
+- If one backup tool can't be inspected, the rest are still found and declared, with the problem reported separately.
+
 ## [0.6.7] - 2026-12-02
 
 🔧 Changed
