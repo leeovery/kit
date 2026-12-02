@@ -23,6 +23,7 @@ func TestText(t *testing.T) {
 		{name: "a token header", text: "Authorization: token 0123456789abcdef0123", want: "Authorization: token [redacted]"},
 		{name: "a short word after bearer stays", text: "bearer of news", want: "bearer of news"},
 		{name: "a secret handed over", text: "wrote hunter2-value to the file", secrets: []string{"hunter2-value", ""}, want: "wrote [redacted] to the file"},
+		{name: "a secret holding another is hidden whole", text: "got short-one-and-the-rest-of-it", secrets: []string{"short-one", "short-one-and-the-rest-of-it"}, want: "got [redacted]"},
 		{name: "ghp_ too short to be a token", text: "ghp_short", want: "ghp_short"},
 		{name: "npm's token in a flag", text: "npm install -g --//registry.npmjs.org/:_authToken=npm_abc123 tool", want: "npm install -g --//registry.npmjs.org/:_authToken=[redacted] tool"},
 		{name: "npm's auth and password", text: "_auth=dXNlcjpwYXNz _password='cGFzcw=='", want: "_auth=[redacted] _password='[redacted]'"},
