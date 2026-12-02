@@ -1315,7 +1315,8 @@ and says `kit status` tells how it stands. Turning the feature off only undeclar
 of the grants that fails says it can't tell, never ok, naming Full Disk Access when sqlite3
 couldn't open the database. A snapshot declares it as its service is, as the person switched
 it, reading no grants; a feature it can't look at is left out, the rest declared, and the
-Features row on kit setup's screen says what it missed. A step whose apply needs an
+Features row on kit setup's screen says what it missed, as the Backups row does of a backup
+tool it can't look at. A step whose apply needs an
 administrator's password says so (`Admin`), and `kit apply` asks for the password as the run starts, the step waiting for the answer, and
 `kit reconcile` before anything is applied, as for the kinds whose installs need it: asked once
 at a terminal; without one, the step waits.

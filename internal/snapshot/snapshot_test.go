@@ -217,6 +217,36 @@ func TestAFeatureThatCantBeLookedAtLeavesTheRest(t *testing.T) {
 	}
 }
 
+// A backup tool that can't be looked at is left out, and says why, the
+// rest of [backups] declared: Time Machine's settings unreadable, Arq set
+// up.
+func TestABackupToolThatCantBeLookedAtLeavesTheRest(t *testing.T) {
+	m, fake := newMac(t, "")
+	homebrew(fake, "", "", "")
+	fake.On("defaults", "export", timemachine.Prefs, "-").Prints("not a property list")
+	fake.On(arq.Arqc, "stats").Prints(`{"backupPlans": [{"name": "Offsite", "lastBackedUp": "2026-11-18T11:00:00Z", "schedule": {"type": "hourly"}}]}`)
+	var mu sync.Mutex
+	var told snapshot.Look
+	m.Looks = func(l snapshot.Look) {
+		mu.Lock()
+		defer mu.Unlock()
+		if l.Label == "Backups" && l.Looked {
+			told = l
+		}
+	}
+	s := take(t, m)
+	if !slices.Equal(told.Names, []string{"Arq"}) || told.Err != nil || told.Missed == nil || !strings.Contains(told.Missed.Error(), "Time Machine: ") {
+		t.Errorf("the Backups look told %+v; want Arq found, Time Machine missed", told)
+	}
+	if got := declarations(t, m); !strings.Contains(got, "[backups]\narq\n") {
+		t.Errorf("laptop/declarations =\n%s\nwant [backups] to hold arq", got)
+	}
+	i := slices.IndexFunc(s.Parts, func(p snapshot.Part) bool { return p.Kind == config.BackupsKind })
+	if p := s.Parts[i]; p.Err != nil || p.Missed == nil {
+		t.Errorf("backups' part failed %v, missed %v; want Time Machine missed, the part kept", p.Err, p.Missed)
+	}
+}
+
 // tapTool scripts owner/tap/tool, a formula of a tap added already, whose
 // download answers, asked for without a token, as answer says.
 func tapTool(fake *runnertest.Fake, answer string) {
