@@ -18,9 +18,12 @@ to fill in. The line in `[steps]` reads as the command wrote it:
   or one of a step's things, as in cask:firefox: it waits till that thing
   is installed, or its step has finished. A step it names that fails, or
   is held back itself, holds it back: it isn't applied that run, and says
-  which step failed. A step of kit's kinds that this Mac doesn't use is no
-  wait at all; any other step this Mac's run hasn't, as prefs without kit
-  prefs on, fails the step at once, saying so.
+  which step failed. A step fails when any one of its things does, so
+  `--after brew` waits on every formula: name the one it needs, as
+  brew:jq, to wait on that alone, held back only if it doesn't come. A
+  step of kit's kinds that this Mac doesn't use is no wait at all; any
+  other step this Mac's run hasn't, as prefs without kit prefs on, fails
+  the step at once, saying so.
 - `--before` a step that's applied after it, and held back should this one
   fail or be held back.
 - `--secret` a secret it needs, by what it fills, declared in a secrets

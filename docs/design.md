@@ -154,10 +154,11 @@ those comments, as nothing written by hand goes without being asked.
   is hidden in whatever's said of it. A wait ends when the thing's in, when its step has
   finished without it, or when the run's stopped: without it, the section's lines stay
   missing, saying what isn't there. A step waited for whole that failed, or was held back
-  itself, holds them back too, as any step the config places after it is (The engine): they stay missing, saying
-  which failed ("waits for Data restore, which failed"), for the next `kit apply`.
-  Otherwise they're the list's like any other: checked, listed, sorted, removed from whichever section holds them, a section going once empty
-  (but a kind's last, as above). Adding or adopting a thing whose install its kind says
+  itself, holds them back too, as any step the config places after it is (The engine):
+  they stay missing, saying which failed ("waits for Data restore, which failed"), for the
+  next `kit apply`. Otherwise they're the list's like any other: checked, listed, sorted,
+  removed from whichever section holds them, a section going once empty (but a kind's last,
+  as above). Adding or adopting a thing whose install its kind says
   needs a secret declares it in its kind's section held for that secret, made when there's
   none, saying so; refused, before anything's installed, while the secret isn't declared for
   every Mac the line reaches, what finding out changed put back. Homebrew's: a tap's package
@@ -352,8 +353,9 @@ every few seconds: done meanwhile, it's done, the log says so, and what it held 
 on at once. A line with `--before` is a step of its own, raised mid-run once what it comes
 after is in, as the steps it comes before wait for it; the rest, `--after` alone only holding
 one back when the step it names failed (its card not put up, its item saying which failed, for
-the next `kit apply`), come up at the run's end, after every other step, with the to-dos
-kit's own checks left (Checks). That end is a list worked through one to-do at a time, in kit's order, with no choosing:
+the next `kit apply`), come up at the run's end, after every other step, with the to-dos kit's
+own checks left (Checks). That end is a list worked through one to-do at a time, in kit's
+order, with no choosing:
 kit's own that come first (restoring application settings, so the apps opened
 next start with them), then the lines not done, in order, then kit's own the rest (the backups');
 grouped, each group where its first comes (kit's own in Apps and Backups). Each is looked at
@@ -603,12 +605,18 @@ A step the config places after another (`--after` a step, or that step's `--befo
 `HeldBy`) is checked once that one has finished, and, that one failed, isn't applied: it's
 deferred, saying which failed, unless it stands ok, for the next `kit apply` to try again. A
 step held back that doesn't stand ok holds back what the config places after it in turn, down
-the chain, each saying the step that failed first ("waits for Data restore, which failed").
-One that needs attention, a to-do or a card left open, or that its own check defers, holds
-nothing back, nor does a run that only checks; kit's own orders (git's settings after the secrets, the commits after the user's
-steps, the steps by hand last, a kind after what its descriptor names) are order alone. What
-waits partway on a step the config names, a list's held section or a `[manual]` line at the
-run's end, asks the run the same (`HeldBack`).
+the chain, each saying the step that failed first ("waits for Data restore, which failed"),
+as does a step deferred for a need that failed or was held back; held, a step's own check
+failing is no second failure: it's deferred, saying that after why. One that needs
+attention, a to-do or a card left open, or that its own check defers, holds nothing back, nor
+does a run that only checks, nor a step one was freed from (above), should it fail after;
+kit's own orders (git's settings after the secrets, the commits after the user's steps, the
+steps by hand last, a kind after what its descriptor names) are order alone. What waits
+partway on a step the config names, a list's held section or a `[manual]` line at the run's
+end, asks the run the same (`HeldBack`). A step fails when any one of its things does, so
+waiting for a step whole waits for every one of them (`--after brew` for every formula, one
+that doesn't download holding it back); waiting for one thing names it (`--after brew:jq`),
+held back only should that one not come.
 Applying a step that doesn't stand ok runs its apply, then its check again; a step marked to be
 always applied (the steps by hand at the run's end, which raise the rest's to-dos too) is applied
 however it stands. What a person must do by hand shows as an item while the step needs
@@ -1917,8 +1925,8 @@ refuses a line the restore would refuse, before writing anything, and copies not
   `--after restore` come after it. A restore that fails holds back what's declared
   `--after restore` (a step, a list's section, a `[manual]` line) for the next `kit apply`;
   MCP servers and skills, after it in kit's own order, go on. Linked files and prefs needn't
-  wait, as it never carries what's theirs. Everything else runs alongside, so the long copy blocks
-  nothing quick.
+  wait, as it never carries what's theirs. Everything else runs alongside, so the long copy
+  blocks nothing quick.
 - **No reinstall** (removed 27 Nov 2026). Projects' dependencies the backups exclude
   (`node_modules`, `vendor`) stay out of the restore, and kit never installs them again: a
   project's dependencies are needed only when the person works on it, who installs them then.

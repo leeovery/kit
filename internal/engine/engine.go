@@ -60,9 +60,11 @@ type Step struct {
 	// HeldBy are those of its After that hold it back should one fail, as
 	// the config's --after has them: it's checked once they've finished, but,
 	// one of them failed, or was held back itself and doesn't stand ok, not
-	// applied, deferred unless it stands ok, saying which failed first
-	// (HeldBack). One that needs attention, or is deferred by its own check,
-	// holds nothing back, nor does a run that only checks.
+	// applied, deferred unless it stands ok, its own check failing or not,
+	// saying which failed first (HeldBack). One that needs attention, or is
+	// deferred by its own check, holds nothing back, nor does a run that
+	// only checks. Started before one of them has finished, freed from it
+	// (free), it isn't held back should that one fail later.
 	HeldBy []string
 	// Waits are things it's applied after, one at a time: each one of
 	// another step's things, waited for until it's in place, or until that
@@ -715,8 +717,9 @@ type dispatch struct {
 	// over are closed as each step finishes, for a step waiting on one of
 	// its things.
 	over map[string]chan struct{}
-	// holding are, for each step held back as it started, the steps that
-	// failed first holding it, by title (HeldBy).
+	// holding are, for each step held back as it started (HeldBy), or
+	// deferred for a need that failed or was held back itself, the steps
+	// that failed first, by title.
 	holding map[string][]string
 	// away are how many steps have given their jobs up while they wait for
 	// a person (Release), who may put in place what others wait for;
@@ -942,6 +945,7 @@ func (d *dispatch) startReady(ctx context.Context, steps []Step, running *int, j
 		}
 		if unmet := d.unmet(s); len(unmet) > 0 {
 			d.started[s.Name] = true
+			d.holding[s.Name] = d.failedAhead(s.Needs)
 			d.finish(s, check.Result{State: check.Deferred, Reason: "needs " + strings.Join(unmet, ", ")}, 0)
 			progressed = true
 			continue
@@ -958,11 +962,8 @@ func (d *dispatch) startReady(ctx context.Context, steps []Step, running *int, j
 		d.started[s.Name] = true
 		*running++
 		progressed = true
-		failed := d.failedAhead(s.HeldBy)
-		if len(failed) > 0 {
-			d.holding[s.Name] = failed
-		}
-		held := heldBack(failed)
+		d.holding[s.Name] = d.failedAhead(s.HeldBy)
+		held := heldBack(d.holding[s.Name])
 		go func() {
 			began := d.now()
 			j := &job{d: d, step: s.Name}
@@ -1501,7 +1502,9 @@ func (d *dispatch) unmet(s Step) []string {
 // step checks s, and applies it, when the run applies and s doesn't stand
 // ok, then checks it again. A step its own check defers, as what it needs
 // isn't there, isn't applied; nor is one held, held saying why, which
-// waits for none of its things, as it won't be applied.
+// waits for none of its things, as it won't be applied, and is deferred
+// unless it stands ok, its check failing too said after why: what held it
+// is the one failure.
 func (d *dispatch) step(ctx context.Context, s Step, held string) check.Result {
 	missing := held
 	if d.apply && held == "" {
@@ -1510,6 +1513,8 @@ func (d *dispatch) step(ctx context.Context, s Step, held string) check.Result {
 	d.sink.Emit(event.StepStarted{Time: d.now(), Step: s.Name, Doing: "checking"})
 	res := d.check(ctx, s)
 	switch {
+	case held != "" && res.State == check.Failed:
+		return check.Result{State: check.Deferred, Reason: held + "; " + res.Reason}
 	case missing != "" && res.State == check.Failed:
 		res.Reason = missing + "; " + res.Reason
 		return res

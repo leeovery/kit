@@ -209,8 +209,10 @@ A list section's header can hold its lines back: `--after` a step or a
 step's thing, `--secret` a secret they need, as in
 `[homebrew formulae --after <step>]`. Its lines install once those are in
 place, the rest of the list meanwhile. A step it names that fails holds
-them back, missing, till the next kit apply. Move a line into one by hand,
-and commit it, when a package needs something kit installs first.
+them back, missing, till the next kit apply; a step fails when any one of
+its things does, so name the one thing a line needs (`--after brew:jq`)
+rather than its whole step. Move a line into one by hand, and commit it,
+when a package needs something kit installs first.
 
 ## On a new Mac
 

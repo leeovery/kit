@@ -375,6 +375,7 @@ func Manual(run runner.Runner, home, stateDir string, list config.List, raise *R
 	}
 	step.AlwaysApply = true
 	step.Apply = func(ctx context.Context, found check.Result) error {
+		held.forget()
 		// A line that doesn't read fails the step, but the rest of the run's
 		// to-dos still come up.
 		all, err := lines()
@@ -391,6 +392,13 @@ func Manual(run runner.Runner, home, stateDir string, list config.List, raise *R
 type heldLines struct {
 	mu  sync.Mutex
 	why map[string]string
+}
+
+// forget forgets the lines held back, for applying afresh.
+func (h *heldLines) forget() {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.why = nil
 }
 
 // holds reports whether b is held back, as a step it comes after failed

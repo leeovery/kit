@@ -200,7 +200,9 @@ func actual(settings map[string]string, name string) (string, bool) {
 }
 
 // Installed lists the declared settings pmset shows, and those kit has seen
-// as declared before.
+// as declared before. kit forgets those it saw that are declared no more,
+// as removing them does, a line taken out by hand included: declared
+// again, one is set.
 func (p *Power) Installed(ctx context.Context) ([]kind.Installed, error) {
 	settings, err := p.settings(ctx, slices.Collect(maps.Keys(p.declared)))
 	if err != nil {
@@ -214,6 +216,12 @@ func (p *Power) Installed(ctx context.Context) ([]kind.Installed, error) {
 		if rec.SeenAs == nil {
 			rec.SeenAs = map[string]string{}
 		}
+		undeclared := func(name string) bool {
+			_, ok := p.declared[name]
+			return !ok
+		}
+		maps.DeleteFunc(rec.Seen, func(name string, _ bool) bool { return undeclared(name) })
+		maps.DeleteFunc(rec.SeenAs, func(name, _ string) bool { return undeclared(name) })
 		diverged := map[string]bool{}
 		for _, name := range slices.Sorted(maps.Keys(p.declared)) {
 			v, ok := actual(settings, name)

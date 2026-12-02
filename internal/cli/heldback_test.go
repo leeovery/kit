@@ -41,7 +41,8 @@ func stoodAs(t *testing.T, records []logs.Record, step string) check.Result {
 // A step of your own that fails, at a terminal, holds back what comes after
 // it, and what comes after that in turn, each saying the step that failed:
 // a step of your own --after it isn't applied, deferred; so neither is a
-// step --after that one, a section's lines --after it stay missing, never
+// step --after that one, deferred though its own check fails, the one
+// failure counted once; a section's lines --after it stay missing, never
 // installed, and a [manual] line --after it isn't among the to-dos at the
 // run's end. kit status, which applies nothing, holds nothing back. The
 // next kit apply, the step done, applies, installs and raises them.
@@ -55,7 +56,7 @@ func TestAFailedStepHoldsBackWhatComesAfterIt(t *testing.T) {
 	f.On(setup, "check").Exits(1).Prints("not set up\n")
 	f.On(setup, "apply").Exits(1).PrintsToStderr("the disk isn't there\n")
 	f.On(app, "check").Exits(1).Prints("not set up\n")
-	f.On(extras, "check").Exits(1).Prints("not added\n")
+	f.On(extras, "check").Exits(2).PrintsToStderr("the app's folder isn't there\n")
 	// Not done as kit looks before and after applying; done should a card
 	// go up and look again, at once, so a card up by mistake comes down
 	// without the test waiting.
@@ -71,10 +72,11 @@ func TestAFailedStepHoldsBackWhatComesAfterIt(t *testing.T) {
 	}
 	records := w.lastLog(t)
 	const why = "waits for setup, which failed"
-	for _, step := range []string{"app", "extras"} {
-		if got := stoodAs(t, records, step); got.State != check.Deferred || got.Reason != why {
-			t.Errorf("%s finished %+v, want it deferred: %s", step, got, why)
-		}
+	if got := stoodAs(t, records, "app"); got.State != check.Deferred || got.Reason != why {
+		t.Errorf("app finished %+v, want it deferred: %s", got, why)
+	}
+	if got := stoodAs(t, records, "extras"); got.State != check.Deferred || !strings.HasPrefix(got.Reason, why+"; ") {
+		t.Errorf("extras finished %+v, want it deferred: %s, then what its check said", got, why)
 	}
 	brew := stoodAs(t, records, "brew")
 	if it, ok := itemOf(brew, "ripgrep"); !ok || it.Detail != why || it.Action != "" {

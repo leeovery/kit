@@ -350,3 +350,22 @@ func TestLookingWhileComparingIsSafe(t *testing.T) {
 	}
 	<-done
 }
+
+// A line taken out of kit-config by hand, never removed through kit, is
+// forgotten at kit's next look: declared again, after the person changed
+// it meanwhile, it's set by applying, not diverged.
+func TestALineTakenOutByHandThenDeclaredAgainIsSet(t *testing.T) {
+	fake := runnertest.New(t)
+	p := power.New(fake, t.TempDir())
+	fake.On("pmset", "-g", "custom").Prints(strings.Replace(laptop, "%s", "0", 1))
+	items(t, p, declare(t, p, "0"))
+	none, err := p.Values(config.List{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	items(t, p, none)
+	fake.On("pmset", "-g", "custom").Prints(strings.Replace(laptop, "%s", "5", 1))
+	if got, want := items(t, p, declare(t, p, "0")), []string{"charger:sleep changed set to 5 install"}; !slices.Equal(got, want) {
+		t.Errorf("declared again, items = %q, want %q", got, want)
+	}
+}
