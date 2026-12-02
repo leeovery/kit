@@ -49,6 +49,12 @@ starts once that thing is in, or once its step has finished, failed or
 not: a wait never hangs the run. A thing that didn't come leaves the step
 unapplied.
 
+A step that fails holds back what kit-config places after it: a step
+`--after` it, or one it's `--before`, a list section's lines and a
+`[manual]` line `--after` it aren't applied that run, each saying which
+step failed, and the next kit apply tries again. One that ends needing
+attention holds nothing back, and nor do kit's own orders.
+
 Partway through:
 
 - The password manager's sign-in is a card the person answers; secrets
@@ -93,7 +99,9 @@ just named, in one of two cases:
   the secrets have synced. Claude Code's MCP servers and skills, and a
   step declared `--after restore` wait for it; nothing else does, so a
   step of your own that writes into a listed folder must say
-  `--after restore`. Linked files and apps' settings don't wait: the
+  `--after restore`. If the restore fails, what's declared
+  `--after restore` waits for the next kit apply; MCP servers and skills
+  go on. Linked files and apps' settings don't wait: the
   copy leaves them out. It runs beside the rest, so the long copy holds up
   nothing quick. Once it's done, it leaves `kit apply` and `kit status`. A
   Mac whose `[restore]` lists nothing at the boot is done at its first

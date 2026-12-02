@@ -30,7 +30,8 @@ with `--shared`.
 
 **Held section.** A section whose header holds its lines back until something is in place:
 `--after` a step, or `--secret` a secret. For example, `[homebrew casks --secret TOKEN]` installs
-its casks once `TOKEN` has synced.
+its casks once `TOKEN` has synced. If the step that `--after` names fails, the lines wait for the
+next `kit apply`.
 
 **Kind.** A sort of thing kit lists and puts in place, such as Homebrew casks or macOS settings.
 Each kind has its own section, `add` and `remove` commands, and step. `kit --help` lists the

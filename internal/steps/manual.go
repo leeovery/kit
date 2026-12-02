@@ -59,8 +59,9 @@ type ManualStep struct {
 
 // Ordered reports whether the line says a step comes after it (--before),
 // as one waits on it: a step of its own, then, its card up mid-run, rather
-// than one of the rest, at the end. --after alone only orders it, and the
-// end is after everything.
+// than one of the rest, at the end. --after alone needs no step of its own:
+// the end is after everything, and a step it names that failed holds it
+// back there (Manual).
 func (m ManualStep) Ordered() bool { return len(m.Before) > 0 }
 
 // ParseManual reads a [manual] line's value: what to do, in quotes, then
@@ -322,8 +323,11 @@ func awaitAll(ctx context.Context, waits []engine.Wait) error {
 // saying what to do. Applied with raise, at the run's end, it works through
 // the to-dos: each line not done, with what the run's other steps left for
 // the person to do (an item's ToDo), one at a time in kit's order, as
-// OwnManual raises its own; so it's applied however its own lines stand.
+// OwnManual raises its own; so it's applied however its own lines stand. A
+// line placed after a step that failed isn't raised: its item says why,
+// for the next kit apply to raise it.
 func Manual(run runner.Runner, home, stateDir string, list config.List, raise *Raise) engine.Step {
+	var held heldLines
 	lines := func() ([]byHand, error) {
 		out := make([]byHand, 0, len(list.Entries))
 		for _, e := range list.Entries {
@@ -348,7 +352,7 @@ func Manual(run runner.Runner, home, stateDir string, list config.List, raise *R
 			res := check.Result{State: check.OK}
 			for _, b := range all {
 				if !b.isDone(ctx) {
-					res.Items = append(res.Items, b.item())
+					res.Items = append(res.Items, held.item(b))
 				}
 			}
 			done := len(all) - len(res.Items)
@@ -375,11 +379,45 @@ func Manual(run runner.Runner, home, stateDir string, list config.List, raise *R
 		// to-dos still come up.
 		all, err := lines()
 		due := slices.DeleteFunc(all, func(b byHand) bool {
-			return !slices.ContainsFunc(found.Items, func(it check.Item) bool { return it.ID == b.item().ID })
+			return !slices.ContainsFunc(found.Items, func(it check.Item) bool { return it.ID == b.item().ID }) || held.holds(ctx, b)
 		})
 		return errors.Join(raise.workThrough(ctx, ManualName, toDoList(ctx, due)), err)
 	}
 	return step
+}
+
+// heldLines are the [manual] lines the steps by hand at the run's end held
+// back, each with why, by name.
+type heldLines struct {
+	mu  sync.Mutex
+	why map[string]string
+}
+
+// holds reports whether b is held back, as a step it comes after failed
+// (engine.HeldBack), noting why when it is.
+func (h *heldLines) holds(ctx context.Context, b byHand) bool {
+	why := engine.HeldBack(ctx, b.After)
+	if why == "" {
+		return false
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.why == nil {
+		h.why = map[string]string{}
+	}
+	h.why[b.Name] = why
+	return true
+}
+
+// item is b's item, not done, saying why it's held back when it is.
+func (h *heldLines) item(b byHand) check.Item {
+	it := b.item()
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if why, ok := h.why[b.Name]; ok {
+		it.Detail = why
+	}
+	return it
 }
 
 // MarkDone marks the manual steps named done on this Mac, at now, or not

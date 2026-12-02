@@ -630,9 +630,9 @@ func SudoForgot(err error) bool {
 // Placed is the step Step is, k's lines installed as placed says, once the
 // run's steps are known: those other steps wait for first, then the rest,
 // once what they wait for has come, the sections held apart
-// (InstallDeclared). A section whose wait ends without what it waited for
-// isn't installed: its lines stay missing, saying what isn't there, as a
-// Blocker's do.
+// (InstallDeclared). A section whose wait ends without what it waited for,
+// or that waits for a step that failed, isn't installed: its lines stay
+// missing, saying what isn't there, or which failed, as a Blocker's do.
 func Placed(k Kind, declared config.List, placed func(context.Context) Placing, needs ...string) engine.Step {
 	var unmet deferred
 	var hand handLook
@@ -660,7 +660,8 @@ func Placed(k Kind, declared config.List, placed func(context.Context) Placing, 
 // in no section held at once, then each section held's, once what it waits
 // for has come (engine.Await: outside a run, once it's in place), as one
 // command in its own environment. A section whose wait ended without what
-// it waited for isn't installed, saying what isn't there.
+// it waited for, or that waits for a step that failed, isn't installed,
+// saying what isn't there, or which failed.
 func InstallDeclared(ctx context.Context, k Kind, declared config.List, held []Held, names []string) error {
 	why, err := installApart(ctx, k, declared, Placing{Held: held}, names)
 	var errs []error
@@ -841,20 +842,31 @@ func split(names []string, declared config.List, placing Placing) (first, plain 
 
 // readyHeld waits for what section h waits for, for names, its lines, and
 // reads the environment they install in: when a wait ends without what it
-// waited for, they're left, and why says what isn't there.
+// waited for, or a step it waits for failed, they're left, and why says
+// what isn't there, or which failed.
 func readyHeld(ctx context.Context, h Held, names []string) (env []string, why string, err error) {
 	if len(names) == 0 {
 		return nil, "", nil
 	}
-	var missing []string
+	var missing, after []string
 	for _, w := range h.Waits {
 		what := cmp.Or(w.Thing, engine.Title(ctx, w.Step))
+		if w.Thing == "" {
+			after = append(after, w.Step)
+		}
 		if !engine.Await(ctx, w, fmt.Sprintf("waiting for %s: %d to install", what, len(names))) {
 			missing = append(missing, what)
 		}
 	}
+	var whys []string
 	if len(missing) > 0 {
-		return nil, engine.NotThere(missing), nil
+		whys = append(whys, engine.NotThere(missing))
+	}
+	if held := engine.HeldBack(ctx, after); held != "" {
+		whys = append(whys, held)
+	}
+	if len(whys) > 0 {
+		return nil, strings.Join(whys, "; "), nil
 	}
 	if h.Env != nil {
 		if env, err = h.Env(); err != nil {

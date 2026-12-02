@@ -830,6 +830,45 @@ func TestHeldLinesWaitingForWhatNeverComes(t *testing.T) {
 	}
 }
 
+// Lines held back after a step that fails aren't installed, as the step
+// they come after is how they come to work: they stay missing, saying
+// which failed, with nothing to do about them, the rest installing. After
+// one that needs attention, or stands ok, they install.
+func TestHeldLinesAfterAStepThatFails(t *testing.T) {
+	const hold = "--after restore"
+	for _, tt := range []struct {
+		restore  check.State
+		installs [][]string
+		detail   string
+	}{
+		{check.Failed, [][]string{{"jq"}}, "waits for Data restore, which failed"},
+		{check.Attention, [][]string{{"jq"}, {"owner/private/fetcher"}}, ""},
+		{check.OK, [][]string{{"jq"}, {"owner/private/fetcher"}}, ""},
+	} {
+		t.Run(string(tt.restore), func(t *testing.T) {
+			k := knowing("jq", "owner/private/fetcher")
+			list := declared("jq")
+			list.Entries = append(list.Entries, config.Entry{Name: "owner/private/fetcher", File: "brew", Hold: hold})
+			after := engine.Wait{Step: "restore"}
+			s := kind.Placed(k, list, func(context.Context) kind.Placing {
+				return kind.Placing{Held: []kind.Held{{Hold: hold, Waits: []engine.Wait{after}}}}
+			})
+			s.Later = []engine.Wait{after}
+			report := applied(t.Context(), t, event.NewFanout(), engine.Options{}, s, engine.Step{Name: "restore", Title: "Data restore", Check: func(context.Context) check.Result {
+				return check.Result{State: tt.restore, Reason: "the disk's gone"}
+			}})
+			if !slices.EqualFunc(k.installs, tt.installs, slices.Equal) {
+				t.Errorf("installed %q, want %q", k.installs, tt.installs)
+			}
+			items := report.Results["brew"].Items
+			i := slices.IndexFunc(items, func(it check.Item) bool { return it.Name == "owner/private/fetcher" })
+			if i < 0 || items[i].Detail != tt.detail || tt.detail != "" && items[i].Action != "" {
+				t.Errorf("after applying, items = %+v; want fetcher missing, saying %q", items, tt.detail)
+			}
+		})
+	}
+}
+
 // echoingKind is a fakeKind whose install with a secret set fails, saying
 // the secret's value, as a program might.
 type echoingKind struct{ *fakeKind }

@@ -12,20 +12,20 @@ setting covers.
 kit step add tool "Installs the tool" --after brew
 ```
 
-kit writes the step's script, `laptop/steps/tool/run`, as a template for its check and apply.
-Then kit commits and pushes kit-config:
+kit writes the script, `laptop/steps/tool/run`, as a template, then commits and pushes
+kit-config:
 
 <img src="../art/steps-add.webp" alt="kit step add at a terminal: the step declared in laptop, its script a template, then kit-config committed and pushed" width="573">
 
-The line lands in `[steps]`, in its place by name. The order of the lines doesn't set the
-order steps run in: `--after` and `--before` do.
+The line lands in `[steps]`, placed by name. The lines' order doesn't set the order
+steps run in: `--after` and `--before` do.
 
 ```text
 [steps]
 tool "Installs the tool" --after brew
 ```
 
-Fill in `check` and `apply`, then try it with `kit apply tool`.
+Fill in `check` and `apply`, then try `kit apply tool`.
 
 ## What happens
 
@@ -61,6 +61,8 @@ Four flags on `kit step add` say what a step needs. All but `--sudo` can repeat.
 | `--before <name>` | Makes that step wait for this one |
 | `--secret <name>` | Waits for the secret to sync |
 | `--sudo` | Needs an administrator's password to apply |
+
+A failed step holds back what waits for it, till the next `kit apply`.
 
 A secret is named by what it fills, and must be declared first: see
 [Secrets from 1Password](secrets.md). If the secret is a variable, the script runs with it set.

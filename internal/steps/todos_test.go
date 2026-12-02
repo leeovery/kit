@@ -211,6 +211,65 @@ func TestTheToDosInKitsOrder(t *testing.T) {
 	}
 }
 
+// A [manual] line placed after a step that failed isn't among the to-dos
+// at the run's end: its item says which failed, for the next kit apply to
+// raise it, the rest coming up as ever. After one that needs attention, it
+// comes up too. A card up that nothing answers stops the run in a few
+// seconds, failing the test rather than hanging it.
+func TestALineAfterAFailedStepIsntRaised(t *testing.T) {
+	for _, tt := range []struct {
+		restore check.State
+		up      []string
+		detail  string
+	}{
+		{check.Failed, []string{"Note the serial"}, "waits for Data restore, which failed"},
+		{check.Attention, []string{"Open Chrome", "Note the serial"}, ""},
+	} {
+		t.Run(string(tt.restore), func(t *testing.T) {
+			c := newCard(t)
+			chrome := c.fake.On("test", "-f", "/c").Exits(1)
+			if tt.restore != check.Failed {
+				chrome.Then()
+			}
+			c.fake.On("test", "-f", "/n").Exits(1).Then()
+			list := config.List{Entries: []config.Entry{
+				{Name: "chrome", Value: `"Open Chrome" --after restore --test test -f /c`, Scope: "laptop", Line: 2},
+				{Name: "serial", Value: `"Note the serial" --test test -f /n`, Scope: "laptop", Line: 3},
+			}}
+			p, err := engine.New(atTheEnd(steps.Manual(c.fake, "/home/someone", c.state, list, c.raise),
+				engine.Step{Name: "restore", Title: "Data restore", Check: func(context.Context) check.Result {
+					return check.Result{State: tt.restore, Reason: "the disk's gone"}
+				}},
+			)...)
+			if err != nil {
+				t.Fatal(err)
+			}
+			ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+			defer cancel()
+			report, err := p.Apply(ctx, c.sink, engine.Options{Command: "apply", Jobs: 4})
+			if err != nil || ctx.Err() != nil {
+				t.Fatalf("Apply() = %v, %v; want the run over by itself", err, ctx.Err())
+			}
+			lists := toDoLists(c.sink)
+			if len(lists) == 0 {
+				t.Fatal("no to-dos came up")
+			}
+			var up []string
+			for _, e := range lists[0].List {
+				up = append(up, e.Title)
+			}
+			if !slices.Equal(up, tt.up) {
+				t.Errorf("the to-dos came up as %q, want %q", up, tt.up)
+			}
+			items := report.Results[steps.ManualName].Items
+			i := slices.IndexFunc(items, func(it check.Item) bool { return it.ID == "manual:chrome" })
+			if tt.detail != "" && (i < 0 || items[i].Detail != tt.detail) {
+				t.Errorf("the steps by hand's items = %+v; want Open Chrome not done, saying %q", items, tt.detail)
+			}
+		})
+	}
+}
+
 // cardsNow are the cards that have gone up so far.
 func (c *card) cardsNow() []event.NeedsYou {
 	c.sink.mu.Lock()

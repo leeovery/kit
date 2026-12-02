@@ -33,8 +33,8 @@ rsync takes one. Quote a pattern, so your shell leaves it for kit.
 - **The data restore runs in the first `kit apply`** on a Mac the boot has just set up.
 - **It waits for rsync 3 from Homebrew.** Copying from the old Mac, it waits for your secrets
   too.
-- **Little waits for it:** only Claude Code's MCP servers and skills, and steps declared
-  `--after restore`.
+- **Little waits for it:** only Claude Code's MCP servers and skills, and what's declared
+  `--after restore`, held back if the restore fails.
 - **Nothing here is lost.** What a listed path holds already is set aside in kit's state,
   never deleted.
 - **Backup exclusions stay out.** If your backups leave out `node_modules` or `vendor`, the

@@ -226,6 +226,8 @@ firefox-helper
 | `--secret NAME` | The secret that fills `NAME` to sync |
 | `--after step` | A step, or a thing such as `cask:firefox` |
 
+If the step that `--after` names fails, the lines stay missing until the next `kit apply`.
+
 The package sections take both, each as often as you like, but `[claude mcp]` takes neither.
 `[features]` takes `--after` only. No other section takes either. A secret is named by what it
 fills: an environment variable, or a file path from `~` or `/`, quoted if it has spaces.
@@ -254,6 +256,9 @@ app-store "Sign in to the App Store" --before mas
 
 `--after`, `--before` and `--secret` may each appear as often as you like. `kit manual add`
 writes no `--after` or `--before`: add those to a `[manual]` line by hand.
+
+If the step that `--after` names fails, kit doesn't apply the line's step, nor raise its card.
+The next `kit apply` tries again. `--before` holds back the step it names in the same way.
 
 A `[manual]` line may also end with `--test` and a command that says whether it's done.
 Indented lines under it are what to do, in order. A step of your own keeps its `run` script in

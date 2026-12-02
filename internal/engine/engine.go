@@ -1,7 +1,7 @@
 // Package engine runs the pipeline: every step kit checks and applies,
 // ordered by what each needs, independent ones side by side. A step that
-// fails never ends the run: it's recorded, the steps that need it are
-// deferred with the reason, and the rest carry on.
+// fails never ends the run: it's recorded, the steps that need it, or are
+// held by it, are deferred with the reason, and the rest carry on.
 package engine
 
 import (
@@ -54,8 +54,15 @@ type Step struct {
 	// After are steps it's applied after, whether or not they stand ok, as
 	// git's settings are after the secrets they sign with: a check doesn't
 	// wait for them, and a step a run doesn't take is no wait at all. Before are
-	// the steps applied after it, each as though it named it in its After.
+	// the steps applied after it, each as though it named it in its After and
+	// its HeldBy.
 	After, Before []string
+	// HeldBy are those of its After that hold it back should one fail, as
+	// the config's --after has them: it's checked once they've finished, but,
+	// one of them failed, not applied, deferred unless it stands ok, saying
+	// which (HeldBack). One that needs attention holds nothing back, nor does
+	// a run that only checks.
+	HeldBy []string
 	// Waits are things it's applied after, one at a time: each one of
 	// another step's things, waited for until it's in place, or until that
 	// step has finished, whichever comes first, as a step waits for the one
@@ -250,6 +257,7 @@ func New(steps ...Step) (*Pipeline, error) {
 				return nil, fmt.Errorf("step %s comes before %s, which isn't a step", s.Name, before)
 			}
 			steps[i].After = append(slices.Clone(steps[i].After), s.Name)
+			steps[i].HeldBy = append(slices.Clone(steps[i].HeldBy), s.Name)
 		}
 	}
 	for _, s := range steps {
@@ -945,10 +953,11 @@ func (d *dispatch) startReady(ctx context.Context, steps []Step, running *int, j
 		d.started[s.Name] = true
 		*running++
 		progressed = true
+		held := d.heldBack(s.HeldBy)
 		go func() {
 			began := d.now()
 			j := &job{d: d, step: s.Name}
-			res := d.step(d.stepContext(ctx, s, j), s)
+			res := d.step(d.stepContext(ctx, s, j), s, held)
 			// A step the run was stopped in the middle of failed for that,
 			// whatever stopping it broke on the way.
 			if ctx.Err() != nil && res.State == check.Failed {
@@ -1096,6 +1105,38 @@ func Finished(ctx context.Context) []StepResult {
 		}
 	})
 	return out
+}
+
+// HeldBack is why what comes after the steps named, as a held section's
+// lines or a [manual] line do, is held back in the run ctx is a step of, as
+// a step's HeldBy hold it: those of them that failed, by title, as in
+// "waits for Data restore, which failed"; "" when none did, outside a run,
+// or in one that only checks.
+func HeldBack(ctx context.Context, after []string) string {
+	d, ok := running(ctx)
+	if !ok {
+		return ""
+	}
+	var held string
+	d.inLoop(func() { held = d.heldBack(after) })
+	return held
+}
+
+// heldBack is HeldBack, on the dispatcher's goroutine.
+func (d *dispatch) heldBack(after []string) string {
+	if !d.apply {
+		return ""
+	}
+	var failed []string
+	for _, name := range after {
+		if title := d.titles[name]; d.results[name].State == check.Failed && !slices.Contains(failed, title) {
+			failed = append(failed, title)
+		}
+	}
+	if len(failed) == 0 {
+		return ""
+	}
+	return "waits for " + strings.Join(failed, " and ") + ", which failed"
 }
 
 // Look runs the check of the run's step called name, for the step ctx is
@@ -1431,10 +1472,11 @@ func (d *dispatch) unmet(s Step) []string {
 
 // step checks s, and applies it, when the run applies and s doesn't stand
 // ok, then checks it again. A step its own check defers, as what it needs
-// isn't there, isn't applied.
-func (d *dispatch) step(ctx context.Context, s Step) check.Result {
-	var missing string
-	if d.apply {
+// isn't there, isn't applied; nor is one held, held saying why, which
+// waits for none of its things, as it won't be applied.
+func (d *dispatch) step(ctx context.Context, s Step, held string) check.Result {
+	missing := held
+	if d.apply && held == "" {
 		missing = d.waitFor(ctx, s)
 	}
 	d.sink.Emit(event.StepStarted{Time: d.now(), Step: s.Name, Doing: "checking"})

@@ -208,8 +208,9 @@ Mac it's declared for must declare.
 A list section's header can hold its lines back: `--after` a step or a
 step's thing, `--secret` a secret they need, as in
 `[homebrew formulae --after <step>]`. Its lines install once those are in
-place, the rest of the list meanwhile. Move a line into one by hand, and
-commit it, when a package needs something kit installs first.
+place, the rest of the list meanwhile. A step it names that fails holds
+them back, missing, till the next kit apply. Move a line into one by hand,
+and commit it, when a package needs something kit installs first.
 
 ## On a new Mac
 

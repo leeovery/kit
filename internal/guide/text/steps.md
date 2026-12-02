@@ -16,10 +16,13 @@ to fill in. The line in `[steps]` reads as the command wrote it:
 
 - `--after` a step it's applied after, by its name as kit status shows it,
   or one of a step's things, as in cask:firefox: it waits till that thing
-  is installed, or its step has finished. A step of kit's kinds that this
-  Mac doesn't use is no wait at all; any other step this Mac's run hasn't,
-  as prefs without kit prefs on, fails the step at once, saying so.
-- `--before` a step that's applied after it.
+  is installed, or its step has finished. A step it names that fails holds
+  it back: it isn't applied that run, and says which failed. A step of
+  kit's kinds that this Mac doesn't use is no wait at all; any other step
+  this Mac's run hasn't, as prefs without kit prefs on, fails the step at
+  once, saying so.
+- `--before` a step that's applied after it, and held back should this one
+  fail.
 - `--secret` a secret it needs, by what it fills, declared in a secrets
   section: its apply waits till the secret has synced, and runs with it set
   when it's a variable.
@@ -65,8 +68,9 @@ them; kit holds its apply till they're in place. So a check that needs a
 secret it hasn't got says not done (exit 1), never 3, or the step isn't
 applied in that run.
 
-What it names with `--after` has finished by the time it runs, whether or
-not it succeeded; a thing it names is installed, or the step isn't applied.
+What it names with `--after` has finished by the time it runs without
+failing, though it may need attention, or the step isn't applied; a thing
+it names is installed, or the step isn't applied.
 Nothing else is promised. A command it runs from a package is a thing to
 name, as in brew:jq. An app it drives is a cask or App Store app to name,
 and prefs, so that the app's settings are restored first (`--after prefs`).
