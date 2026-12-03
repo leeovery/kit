@@ -367,7 +367,7 @@ func (p *Prefs) Restore(ctx context.Context, opts RestoreOptions) (RestoreReport
 	}
 	domainsDir, keyedDir, filesDir := filepath.Join(store, "domains"), filepath.Join(store, keysDir), filepath.Join(store, "files")
 	stored, storedKeyed := storedIn(domainsDir), storedIn(keyedDir)
-	if len(stored)+len(storedKeyed) == 0 {
+	if len(stored)+len(storedKeyed)+len(storedFiles(filesDir)) == 0 {
 		return report, fmt.Errorf("no settings stored for %s", report.From)
 	}
 	saved := filepath.Join(p.State, backupsDir, p.Now().Format("2006-01-02-150405"))

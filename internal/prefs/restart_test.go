@@ -66,7 +66,6 @@ func TestARestoredFileRestartsItsLinesProcess(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			w := newWorld(t, prefs.Lists{Files: []prefs.File{c.line}})
-			w.write(t, filepath.Join(w.clone, "laptop", "domains", "com.example.missing.plist"), stored(t, map[string]any{"A": true}))
 			w.write(t, filepath.Join(w.clone, "laptop", "files", sidebar), "the saved sidebar")
 			if c.live != "" {
 				w.write(t, filepath.Join(w.home, sidebar), c.live)

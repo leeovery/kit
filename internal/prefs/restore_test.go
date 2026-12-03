@@ -260,6 +260,22 @@ func TestRestoreHoldsAFailedFileAside(t *testing.T) {
 	}
 }
 
+// A store holding settings files alone, as a Mac declaring [prefs files]
+// and no app's settings saves, is restored from; one holding nothing at all
+// is refused.
+func TestAStoreOfSettingsFilesAloneIsRestored(t *testing.T) {
+	w := newWorld(t, prefs.Lists{Files: files("~/.config/tool/settings.json")})
+	w.fake.On("git", "-C", w.clone, "rev-parse", "HEAD").Prints("abc123\n")
+	if _, err := w.p.Restore(t.Context(), prefs.RestoreOptions{}); err == nil || err.Error() != "no settings stored for laptop" {
+		t.Errorf("Restore() from an empty store = %v, want it refused", err)
+	}
+	w.write(t, filepath.Join(w.clone, "laptop", "files", ".config", "tool", "settings.json"), "saved settings")
+	report, err := w.p.Restore(t.Context(), prefs.RestoreOptions{})
+	if err != nil || report.Files != 1 || w.read(t, filepath.Join(w.home, ".config", "tool", "settings.json")) != "saved settings" {
+		t.Errorf("Restore() = %+v, %v; want the file put back", report, err)
+	}
+}
+
 // A sandboxed app with its container, as one opened once has, is restored
 // as any app is, nothing opened.
 func TestRestoreRestoresASandboxedAppWithItsContainer(t *testing.T) {
