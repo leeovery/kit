@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/leeovery/kit/internal/apps"
 )
 
 // Casked is what the installed casks put in the Applications folders.
@@ -29,11 +31,10 @@ type Casked struct {
 // from the file; brew info, a second or more slower, says it of those
 // whose receipt doesn't.
 func (h *Homebrew) Casked(ctx context.Context) (Casked, error) {
-	res, err := h.brew(ctx, "--caskroom")
+	room, err := h.caskroom(ctx)
 	if err != nil {
 		return Casked{}, err
 	}
-	room := strings.TrimSpace(string(res.Stdout))
 	entries, err := os.ReadDir(room)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return Casked{}, fmt.Errorf("read Homebrew's Caskroom: %w", err)
@@ -53,7 +54,7 @@ func (h *Homebrew) Casked(ctx context.Context) (Casked, error) {
 	if len(unsaid) == 0 {
 		return c, nil
 	}
-	res, err = h.brew(ctx, slices.Concat([]string{"info", "--json=v2", "--cask"}, unsaid)...)
+	res, err := h.brew(ctx, slices.Concat([]string{"info", "--json=v2", "--cask"}, unsaid)...)
 	if err != nil {
 		return Casked{}, err
 	}
@@ -65,6 +66,61 @@ func (h *Homebrew) Casked(ctx context.Context) (Casked, error) {
 		c.add(cask.Artifacts)
 	}
 	return c, nil
+}
+
+// caskroom is Homebrew's Caskroom, where each installed cask's receipt is,
+// as brew --caskroom names it.
+func (h *Homebrew) caskroom(ctx context.Context) (string, error) {
+	res, err := h.brew(ctx, "--caskroom")
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(string(res.Stdout)), nil
+}
+
+// AppsOf are the apps the cask name put in the Applications folder casks
+// install into (AppDirs' first), each read, as its install receipt says it
+// installed them, else as brew info says the cask does: those there.
+func (c casks) AppsOf(ctx context.Context, name string) ([]apps.App, error) {
+	if len(c.AppDirs) == 0 {
+		return nil, nil
+	}
+	artifacts, err := c.artifactsOf(ctx, name)
+	if err != nil {
+		return nil, err
+	}
+	var found []apps.App
+	for _, app := range installs(artifacts, "app") {
+		path := filepath.Join(c.AppDirs[0], app)
+		if _, err := os.Stat(path); err == nil {
+			found = append(found, apps.Read(path))
+		}
+	}
+	return found, nil
+}
+
+// artifactsOf are the artifacts the cask name installed, as its install
+// receipt in the Caskroom says, else as brew info gives the cask's.
+func (h *Homebrew) artifactsOf(ctx context.Context, name string) ([]map[string]json.RawMessage, error) {
+	room, err := h.caskroom(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if artifacts, ok := installedArtifacts(filepath.Join(room, lastPart(name))); ok {
+		return artifacts, nil
+	}
+	res, err := h.brew(ctx, "info", "--json=v2", "--cask", name)
+	if err != nil {
+		return nil, err
+	}
+	var in info
+	if err := json.Unmarshal(res.Stdout, &in); err != nil {
+		return nil, fmt.Errorf("read brew info's answer: %w", err)
+	}
+	if len(in.Casks) == 0 {
+		return nil, fmt.Errorf("brew info says nothing of %s", name)
+	}
+	return in.Casks[0].Artifacts, nil
 }
 
 // add adds what a cask's artifacts put in place to c.

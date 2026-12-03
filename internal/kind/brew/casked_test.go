@@ -6,6 +6,8 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/leeovery/kit/internal/apps"
+	"github.com/leeovery/kit/internal/kind"
 	"github.com/leeovery/kit/internal/kind/brew"
 	"github.com/leeovery/kit/internal/runner/runnertest"
 )
@@ -73,5 +75,34 @@ func TestCaskedAsksBrewNothingMore(t *testing.T) {
 	fake.On("brew", "--caskroom").Prints(filepath.Join(t.TempDir(), "Caskroom") + "\n")
 	if got, err := brew.New(fake).Casked(t.Context()); err != nil || !reflect.DeepEqual(got, brew.Casked{}) {
 		t.Errorf("Casked() with no Caskroom = %+v, %v; want nothing", got, err)
+	}
+}
+
+// The apps a cask installed are those its install receipt names, by the
+// target renaming one, in the folder casks install into, each with its
+// helpers' bundle ids; brew info says a cask's apps when its receipt
+// doesn't; and an app not there, or in another folder, isn't one.
+func TestTheAppsACaskInstalled(t *testing.T) {
+	fake := runnertest.New(t)
+	caskroom(t, fake, map[string]string{
+		"monitor": `[{"app": ["Old Monitor.app", {"target": "Example Monitor.app"}, "Gone.app"]}, {"binary": ["monitor"]}]`,
+		"other":   "",
+	})
+	fake.On("brew", "info", "--json=v2", "--cask", "owner/tap/other").Prints(`{"formulae": [], "casks": [{"token": "other", "artifacts": [{"app": ["Other.app"]}]}]}`)
+	dir, elsewhere := t.TempDir(), t.TempDir()
+	monitor := installApp(t, dir, "Example Monitor.app", "com.example.monitor")
+	installApp(t, filepath.Join(monitor, "Contents", "Library", "LoginItems"), "Launcher.app", "com.example.monitor.launcher")
+	other := installApp(t, dir, "Other.app", "com.example.other")
+	installApp(t, elsewhere, "Gone.app", "com.example.gone")
+	k := withApps(fake, dir, elsewhere).Casks().(kind.AppInstaller)
+
+	got, err := k.AppsOf(t.Context(), "monitor")
+	want := []apps.App{{Path: monitor, ID: "com.example.monitor", Helpers: []string{"com.example.monitor.launcher"}}}
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("AppsOf(monitor) = %+v, %v; want %+v", got, err, want)
+	}
+	got, err = k.AppsOf(t.Context(), "owner/tap/other")
+	if want := []apps.App{{Path: other, ID: "com.example.other"}}; err != nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("AppsOf(owner/tap/other) = %+v, %v; want %+v, as brew info says", got, err, want)
 	}
 }

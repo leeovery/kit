@@ -94,6 +94,10 @@ type Help struct {
 	// when it's uninstalled, and Takes what removing that takes: "" for
 	// another kind.
 	Leaves, Takes string
+	// Ties is, for a kind whose things install apps (AppInstaller), that
+	// removing one finds the lines kit-config has for its app alone, and
+	// offers to take them out too.
+	Ties bool
 	// Switch is, for a kind whose things can be declared off and kept
 	// (Switcher), its commands turning them off and on: nil for none.
 	Switch *SwitchHelp

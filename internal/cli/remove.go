@@ -23,17 +23,23 @@ import (
 )
 
 // removeOptions are removing's flags: --shared; and, for apps, --zap and
-// --keep, saying what becomes of the files and settings they leave.
+// --keep, saying what becomes of the files and settings they leave, and
+// --remove-lines and --keep-lines, of the lines kit-config has for them
+// alone.
 type removeOptions struct {
-	shared, zap, keep bool
+	shared, zap, keep      bool
+	removeLines, keepLines bool
 }
 
 func (a *app) remove(ctx context.Context, r *run, kindName string, names []string, opts removeOptions) error {
 	if _, line := lineKinds[kindName]; line {
 		return a.removeLines(ctx, r, kindName, names, opts.shared)
 	}
-	if opts.zap && opts.keep {
+	switch {
+	case opts.zap && opts.keep:
 		return errors.New("--zap or --keep, not both")
+	case opts.removeLines && opts.keepLines:
+		return errors.New("--remove-lines or --keep-lines, not both")
 	}
 	k, err := r.kindNamed(kindName)
 	if err != nil {
@@ -49,14 +55,30 @@ func (a *app) remove(ctx context.Context, r *run, kindName string, names []strin
 	if err != nil {
 		return err
 	}
+	tied, err := a.tiedLines(ctx, r, k, removing, opts)
+	if err != nil {
+		return err
+	}
 	// What uninstalling will need an administrator's password for, it's
 	// asked for first, Touch ID where sudo has it, as adding does.
 	ctx, _, stop := a.holdAdmin(ctx, r, map[string][]string{kindName: removing})
 	defer stop()
 	_, leaves := k.(kind.Leaver)
-	c := startChanges(r, names)
+	first, after := splitTied(tied)
+	rows := tiedSteps(first)
 	for _, name := range names {
-		c.step(ctx, name, func(ctx context.Context) check.Result {
+		rows = append(rows, event.Step{Name: name, Title: name})
+	}
+	c := startChangesOf(r, append(rows, tiedSteps(after)...), nil)
+	// A login item's taken off by its app's bundle id, which System Events
+	// reads from the app: it goes while the app's still there, and one that
+	// fails keeps the app, as the rest of its lines are kept once the app's
+	// uninstall fails.
+	for _, t := range first {
+		c.takeOut(ctx, r, t, opts.shared)
+	}
+	for _, name := range names {
+		c.stepHeldBy(ctx, name, heldBy(first, name), func(ctx context.Context) check.Result {
 			res := removeOne(ctx, r, c, k, name, opts.shared, how[name])
 			if opts.zap && leaves && res.State == check.OK && !slices.Contains(removing, name) {
 				res = res.Adding("nothing for --zap to remove")
@@ -64,7 +86,10 @@ func (a *app) remove(ctx context.Context, r *run, kindName string, names []strin
 			return res
 		})
 	}
-	c.sync(ctx, commitMessage("remove", kindName, names, r.machine, ""))
+	for _, t := range after {
+		c.takeOut(ctx, r, t, opts.shared, t.of)
+	}
+	c.sync(ctx, commitMessage("remove", kindName, names, r.machine, "")+c.tiedSaid(tied))
 	return c.finish()
 }
 

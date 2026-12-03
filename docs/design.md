@@ -661,7 +661,7 @@ kit setup                    Set up a Mac in use: kit-config made or joined, the
 
 What kit manages, a command each:
 kit <kind> add <name>...     Install, and declare for this Mac   [--shared] [--temp] [--note]
-kit <kind> remove <name>...  Uninstall, and undeclare            [--shared] [--zap] [--keep] (apps)
+kit <kind> remove <name>...  Uninstall, and undeclare            [--shared] [--zap] [--keep] (apps) [--remove-lines] [--keep-lines] (casks)
     (brew, cask, mas, npm, composer, gh, claude-mcp, claude-skill, login-item,
      defaults, power, git-config, backup-exclusion, spotlight-exclusion)
 kit <kind> <verb> <line>...  A line copied for the kind's program, run as given, then what it installed declared   [--shared] [--note]
@@ -903,7 +903,57 @@ that can't be taken off the pending list leave it undeclared all the same, the s
 so. `--zap` and `--keep` answer without asking, and never together; without a terminal, they're
 kept, the output saying so and that `--zap` removes them. An app leaving nothing is never asked
 about; `--zap` on one not installed says it had nothing to remove. The kind knows its app's leftovers (a `Leaver`); kit's
-core never knows Homebrew's zap. Adding and removing both handle each name on its own (one
+core never knows Homebrew's zap.
+
+**A removed cask's tied lines** (the maintainer, 3 Dec 2026, after an app's login item, MCP server
+and kit prefs lines outlived its cask). kit-config may hold lines only a cask's app has a use
+for; once the app's gone they're drift and failing checks. Removing a cask finds them and
+offers to take them out too, in the same run and commit:
+- **Finding them** is from data, before anything's uninstalled: the cask's apps (`kind.AppInstaller`:
+  its install receipt's app artifacts, else brew info's, in the folder casks install into, those
+  there), each read as an `apps.App` (its Info.plist's bundle id, and its helpers', as
+  `apps.WithHelpers` finds them). Then a kind whose lines can be tied says which of its lines
+  are (`kind.Tied`), and kit prefs' sections are matched the same way:
+  - a login item whose bundle id is the app's, or a helper's inside it, case aside (the
+    declared id, matched against what's read from the bundle, rather than a prefix: another
+    vendor's app can share one, and a login item's path, System Events' to tell, isn't in the
+    config);
+  - an MCP server, of any section, a project's too, whose command is inside the app (an
+    argument naming it isn't enough);
+  - a `[prefs keys]` line whose domain is one of those bundle ids, and a `[prefs apps]` line
+    whose app is;
+  - a `[prefs files]` line in `~/Library/Containers/<id>`, a group container whose name holds
+    an id whole, between dots (`group.<id>`, `<team>.<id>.shared`), `~/Library/Application
+    Support/<id or the app's name>`, or `~/Library/Preferences/<id>.plist`; a wildcard in
+    that folder's name leaves it out.
+  A line is tied only on a plain match: kit leaves out what it isn't sure of. The lines looked
+  at are this Mac's, and the shared file's with `--shared`, as removing's scopes are; one the
+  cask's removal is refused for (declared for every Mac without `--shared`) has none looked for.
+- **Asking.** At a terminal, after the question about what the app leaves, kit asks once for
+  each cask with any ("<app>'s lines in kit-config": `Keep them`, the default, or `Remove
+  them`), listing each line under it with its section and why it's tied. `--remove-lines` and
+  `--keep-lines` answer without asking, never together; without a terminal, a cask with tied
+  lines is refused before anything's done, naming them and both flags. With none found, or
+  `--keep-lines`, removing is as it was (`--keep-lines` looks for nothing).
+- **Taking them out.** Each is a step of its own (its kind and name, as reconcile's items),
+  taken off the Mac as `kit <kind> remove` would (`removeOne`) and undeclared; a kit prefs line
+  is undeclared alone. No step leaves an app without its lines, or lines without their app:
+  - a line of a kind applied after the cask's (its descriptor's `After`, a login item's) goes
+    before the cask, while its app's still there (System Events tells a login item's bundle id
+    from the app), and one failing holds the cask's uninstall back (`changes.stepHeldBy`; the
+    engine's `HeldBy` is the pipeline's, and `changes` runs its steps itself);
+  - the rest go after the cask, each held back if its cask's step fails, as when its uninstall
+    does.
+  The commit is the cask's, its message naming those taken out after it (`…, with
+  login-item:<id>, prefs-keys:<id>`). A line declared for every Mac and this one too is never
+  offered: kit-config doesn't read so.
+- `--keep` and `--zap` are for the app's files, apart from this. A copied uninstall line of a
+  cask (`kit brew uninstall --cask <name>`) is the same removal: its casks' tied lines are found,
+  asked about and taken out first the same way, `--remove-lines` and `--keep-lines` kit's own
+  flags in the line (`readLine`, `lineTied`). An App Store app's removal and reconcile's
+  uninstall leave tied lines as before.
+
+Adding and removing both handle each name on its own (one
 failing leaves the others), then commit the config's changed files, with a message saying what, for which Mac and why, and push to
 main, pulling with rebase first. A push that fails leaves the commit, and says so.
 
@@ -926,7 +976,9 @@ what else the help says), how to find a line's names (`Names`) and which kinds t
   kit's own add does: npm's version and Composer's constraint as typed, a tap's thing with its
   tap, a cask declared as one when brew installed it so. A file's path or an address can't be
   declared, so it's refused.
-- kit's own flags in the line are `--shared` and `--note` (none of these programs has either);
+- kit's own flags in the line are `--shared` and `--note`, and, in an uninstall line whose
+  things can be casks, `--remove-lines` and `--keep-lines` (none of these programs has any);
+  `--note` in an uninstall, and the lines flags in an install, are refused;
   every other word goes to the program, kit's names included, as brew's `--verbose`, so kit's
   global flags go before the kind's name (`lineAfter`). cobra parses none of the line
   (`DisableFlagParsing`).

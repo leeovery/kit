@@ -15,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/leeovery/kit/internal/apps"
 	"github.com/leeovery/kit/internal/check"
 	"github.com/leeovery/kit/internal/config"
 	"github.com/leeovery/kit/internal/engine"
@@ -261,6 +262,21 @@ type Leftovers struct {
 	App, Bundle string
 	Files       []string
 	Domains     []string
+}
+
+// AppInstaller is a kind whose things install apps, which it can find on
+// the Mac: a cask's.
+type AppInstaller interface {
+	// AppsOf are the apps name put on the Mac, those there, each read.
+	AppsOf(ctx context.Context, name string) ([]apps.App, error)
+}
+
+// Tied is a kind whose lines can be there for one app alone, as a login
+// item opening it is: once the app's gone, the line's left for nothing.
+type Tied interface {
+	// TiedTo says why e, one of the kind's lines, is there for app alone:
+	// "" unless it plainly is.
+	TiedTo(app apps.App, e config.Entry) string
 }
 
 // Valued is a kind whose declarations carry a value after each name: an MCP

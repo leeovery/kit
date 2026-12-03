@@ -392,3 +392,16 @@ func exists(path string) bool {
 	_, err := os.Stat(path)
 	return err == nil
 }
+
+// TiedTo says why the login item e declares is there for app alone: it
+// opens the app, or an app inside it that comes with it, by its bundle id.
+// One declared by its name, having none, is never tied.
+func (*Login) TiedTo(app apps.App, e config.Entry) string {
+	switch {
+	case app.IsOwn(e.Name):
+		return "opens " + app.Name() + " at login"
+	case app.IsHelper(e.Name):
+		return "opens a helper inside " + app.Name() + " at login"
+	}
+	return ""
+}

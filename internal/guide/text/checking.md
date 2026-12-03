@@ -73,7 +73,9 @@ couldn't find out; `deferred`, not checked, as what it needs isn't there.
 kit asks nothing: what needs an answer fails, naming the flag that gives
 it, or takes the safe one.
 
-- `kit cask remove` keeps the app's files and settings, as `--keep` does.
+- `kit cask remove` keeps the app's files and settings, as `--keep` does;
+  when kit-config has lines for its app alone, it fails, naming them and
+  `--remove-lines` and `--keep-lines`.
 - `kit reconcile` lists what differs, each with its id and the flags that
   settle it, as in `kit reconcile brew:jq --adopt`.
 - `kit` alone prints its help: `kit status` is the report.

@@ -35,6 +35,8 @@ type changes struct {
 	current string
 	// doings say what each step does as it runs, when the command doesn't.
 	doings map[string]string
+	// failed are the steps that didn't stand ok, by name.
+	failed map[string]bool
 }
 
 // startChanges starts a run of r's command over names, and the step that
@@ -51,7 +53,7 @@ func startChanges(r *run, names []string) *changes {
 // doings says as it runs, and the step that syncs the config.
 func startChangesOf(r *run, steps []event.Step, doings map[string]string) *changes {
 	steps = append(slices.Clone(steps), event.Step{Name: syncStep, Title: syncStep})
-	c := &changes{run: r, started: time.Now(), wrote: map[string]bool{}, doings: doings}
+	c := &changes{run: r, started: time.Now(), wrote: map[string]bool{}, doings: doings, failed: map[string]bool{}}
 	r.sink.Emit(event.RunStarted{Time: r.now, Command: r.command, Machine: r.machine, Version: r.version, Steps: steps})
 	return c
 }
@@ -67,8 +69,22 @@ func (c *changes) step(ctx context.Context, name string, do func(ctx context.Con
 	}))
 	c.current = ""
 	c.results = append(c.results, res)
+	c.failed[name] = res.State != check.OK
 	c.run.sink.Emit(event.StepFinished{Time: time.Now(), Step: name, Result: res, Duration: time.Since(started)})
 	return res
+}
+
+// stepHeldBy runs do as the step named name, as step does, unless one of
+// by, steps run before it, didn't stand ok: then it's held back, done
+// nothing, and fails, saying which.
+func (c *changes) stepHeldBy(ctx context.Context, name string, by []string, do func(ctx context.Context) check.Result) check.Result {
+	failed := slices.DeleteFunc(slices.Clone(by), func(n string) bool { return !c.failed[n] })
+	if len(failed) == 0 {
+		return c.step(ctx, name, do)
+	}
+	return c.step(ctx, name, func(context.Context) check.Result {
+		return check.Result{State: check.Failed, Reason: "held back: " + strings.Join(failed, " and ") + " failed first"}
+	})
 }
 
 // doing is what the step called name does, as its row says while it runs:

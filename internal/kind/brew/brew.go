@@ -120,6 +120,7 @@ var (
 			Remove: "Uninstall casks, and undeclare them",
 			Leaves: "its files and settings",
 			Takes:  "the files its cask's zap list names, from this Mac, and its saved settings from kit prefs' store, at the next capture",
+			Ties:   true,
 			One:    "a cask",
 		},
 		Apps:  true,

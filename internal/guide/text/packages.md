@@ -31,6 +31,21 @@ Removing an app, as `kit cask remove` does, asks at a terminal whether to
 keep its files and settings; without one, they're kept. `--keep` keeps them
 and `--zap` removes them, without asking.
 
+`kit cask remove` also finds the lines kit-config has for the cask's app
+alone, read from the app before it's uninstalled: a login item opening it or
+a helper inside it, an MCP server whose command is inside it (a project's
+too), and `[prefs keys]`, `[prefs files]` and `[prefs apps]` lines for its
+settings (its bundle id's domain, container, group container, Application
+Support folder or preferences file; the app a domain's said to be). Only
+this Mac's lines count, and the shared file's with `--shared`. At a
+terminal, kit lists them and asks once whether to take them out too; each
+then goes as its own kind's remove takes it, in the same commit: a login
+item before the cask, its failing keeping the app; the rest after, kept if
+the uninstall fails. `--remove-lines` takes them out and `--keep-lines`
+keeps them, without asking. Without a terminal, a cask with such lines is
+refused before anything changes, naming them and both flags: ask the person
+which.
+
 What's installed but not declared, or declared but not installed, is drift:
 `kit status` lists it, quiet for its first day, and `kit reconcile` settles
 it, as in `kit reconcile brew:jq --adopt`. Installing with brew, npm or the
@@ -63,8 +78,9 @@ this Mac or with `--shared` every Mac, and commits and pushes once:
   constraint is kept as typed, as add keeps it (`typescript@5`,
   `vendor/pkg:^2`); a tap's name with its tap. A name brew installs as a
   cask is declared as one, even from `brew install <name>`.
-- kit's own flags in the line are `--shared` and, for an install,
-  `--note "<why>"`; its others, as `--json`, go before the kind's name,
+- kit's own flags in the line are `--shared`; for an install,
+  `--note "<why>"`; for a brew uninstall, `--remove-lines` and
+  `--keep-lines`; its others, as `--json`, go before the kind's name,
   never in the line, which passes them to the program.
 - Before anything runs, each name is judged as add judges it, and one kit
   can't declare refuses the whole line: a file's path or an address, npm
@@ -85,7 +101,9 @@ this Mac or with `--shared` every Mac, and commits and pushes once:
   One declared for every Mac needs `--shared`, else the whole line is
   refused. Brew's zap flag in the line (`brew uninstall --zap <name>`)
   removes an app's saved settings too, as `kit cask remove --zap` does; a
-  mas line keeps them.
+  mas line keeps them. A cask's uninstall line finds the lines kit-config
+  has for its app alone, as `kit cask remove` does: `--remove-lines` and
+  `--keep-lines` in the line are kit's own, and answer.
 
 Which to use: when the person gives you a line from a README, put kit in
 front of it; when you're choosing the package yourself, use the kind's
