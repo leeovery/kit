@@ -284,6 +284,7 @@ func TestMacOSsOwnBookkeepingIsNoise(t *testing.T) {
 		{"the input source in use", "com.apple.HIToolbox", "AppleSelectedInputSources", "AppleEnabledInputSources"},
 		{"the input sources' history", "com.apple.HIToolbox", "AppleInputSourceHistory", "AppleEnabledInputSources"},
 		{"the keyboard layout in use", "com.apple.HIToolbox", "AppleCurrentKeyboardLayoutInputSourceID", "AppleEnabledInputSources"},
+		{"the input source saved as in use", "com.apple.HIToolbox", "AppleSavedCurrentInputSource", "AppleEnabledInputSources"},
 		{"Mission Control's tooltips shown", "com.apple.controlcenter", "missionControlTooltipCount", "NSStatusItem Visible Bluetooth"},
 		{"where the Bin's progress window was", "com.apple.finder", "EmptyTrashProgressWindowLocation", "ShowPathbar"},
 		{"where the view options window was", "com.apple.finder", "ViewOptionsWindow.Location", "ShowPathbar"},
