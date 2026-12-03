@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/leeovery/kit/internal/config"
+	"github.com/leeovery/kit/internal/plist"
 	"github.com/leeovery/kit/internal/runner"
 )
 
@@ -73,9 +74,9 @@ func MacOSVersion(ctx context.Context, run runner.Runner) (string, error) {
 	return strings.TrimSpace(string(res.Stdout)), nil
 }
 
-// macOSOwn is the never list for the Mac's macOS (neverFor): none when its
-// version can't be read, so noise alone is left out, as before kit knew it.
-func (d *Defaults) macOSOwn(ctx context.Context) map[string][]string {
+// neverList is the never list for the Mac's macOS (neverFor): none when
+// its version can't be read.
+func (d *Defaults) neverList(ctx context.Context) map[string][]string {
 	version, err := MacOSVersion(ctx, d.run)
 	if err != nil {
 		return nil
@@ -84,10 +85,17 @@ func (d *Defaults) macOSOwn(ctx context.Context) map[string][]string {
 	return list
 }
 
-// isNeverSetting reports whether the watched setting name is one of list's.
-func isNeverSetting(list map[string][]string, name string) bool {
-	s, err := config.ParseSetting(name)
-	return err == nil && isNever(list, s.Domain, firstKey(s.Key))
+// macOSOwn reports whether a watched setting, by its name and its value as
+// XML, is macOS's own as a snapshot judges it: list, the never list, says
+// so, or its value holds a date.
+func macOSOwn(list map[string][]string) func(name, value string) bool {
+	return func(name, value string) bool {
+		if s, err := config.ParseSetting(name); err == nil && isNever(list, s.Domain, firstKey(s.Key)) {
+			return true
+		}
+		v, err := plist.ReadValue(value)
+		return err == nil && holdsDate(v)
+	}
 }
 
 // isNever reports whether key, in domain, is one of list's.

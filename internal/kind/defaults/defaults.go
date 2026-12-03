@@ -331,7 +331,7 @@ func (d *Defaults) Installed(ctx context.Context) ([]kind.Installed, error) {
 	if err != nil {
 		return nil, err
 	}
-	own := d.macOSOwn(ctx)
+	own := macOSOwn(d.neverList(ctx))
 	var out []kind.Installed
 	err = state.Update(d.stateDir, recordName, func(rec *record) {
 		if rec.Seen == nil {
@@ -417,10 +417,10 @@ func (d *Defaults) settingsOf(id string, m map[string]any) map[config.Setting]an
 }
 
 // changed are the watched settings changed since kit took their values, and
-// not declared, nor macOS's own as own, the never list, says: set, changed,
-// or removed. A domain kit hasn't watched before has its values taken now,
-// with nothing changed.
-func (d *Defaults) changed(l look, rec *record, own map[string][]string) []kind.Installed {
+// not declared, nor macOS's own as own says: set, changed, or removed. A
+// domain kit hasn't watched before has its values taken now, with nothing
+// changed.
+func (d *Defaults) changed(l look, rec *record, own func(name, value string) bool) []kind.Installed {
 	var out []kind.Installed
 	for _, id := range slices.Sorted(maps.Keys(l.domains)) {
 		now := d.watchedSettings(id, l.domains[id])
@@ -460,16 +460,21 @@ func takeChosen(id string, now map[string]string, rec *record) {
 }
 
 // changedIn are the watched settings of the domain id, now as now has them,
-// changed since kit took their values, and not declared, nor macOS's own:
-// those own lists have their values taken quietly, so one shows, should own
-// ever leave it out no more, only once it changes.
-func (d *Defaults) changedIn(id string, now map[string]string, rec *record, own map[string][]string) []kind.Installed {
+// changed since kit took their values, and not declared, nor macOS's own,
+// by its value now, or, removed, its value as taken: those own says are
+// have their values taken quietly, so one shows, should own ever leave it
+// out no more, only once it changes.
+func (d *Defaults) changedIn(id string, now map[string]string, rec *record, own func(name, value string) bool) []kind.Installed {
 	var out []kind.Installed
 	for name, was := range rec.Baseline {
 		if !strings.HasPrefix(name, id+":") {
 			continue
 		}
 		is, set := now[name]
+		value := is
+		if !set {
+			value = was
+		}
 		switch {
 		case isNoiseSetting(name):
 			// Taken before kit knew it for noise.
@@ -477,7 +482,7 @@ func (d *Defaults) changedIn(id string, now map[string]string, rec *record, own 
 		case d.keptByPrefs(name):
 			// kit prefs' while a line keeps it: its value stays, for when
 			// none does.
-		case isNeverSetting(own, name):
+		case own(name, value):
 			takeQuietly(rec, name, is, set)
 		case is != was && !d.isDeclared(name):
 			out = append(out, kind.Installed{Name: name, Explicit: true, Removed: !set})
@@ -487,7 +492,7 @@ func (d *Defaults) changedIn(id string, now map[string]string, rec *record, own 
 		if _, known := rec.Baseline[name]; known || d.isDeclared(name) {
 			continue
 		}
-		if isNeverSetting(own, name) {
+		if own(name, is) {
 			rec.Baseline[name] = is
 			continue
 		}
