@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.11] - 2026-12-03
+
+Removing an app now also offers to take out the config lines that exist only for it.
+
+✨ Added
+- `kit cask remove` and `kit brew uninstall` find the kit-config lines that exist only for the removed app (login items, MCP servers, prefs keys, files and apps) and ask whether to take them out too — at a terminal it lists them and asks once.
+- `--remove-lines` and `--keep-lines` flags on cask removal and brew uninstall lines answer that question without asking, and are required when there is no terminal.
+- `[prefs files]` lines accept `--restart <process>` — the process is restarted once a file the line names is restored, as Finder is for its sidebar file.
+
+🔧 Changed
+- kit's git commands now get the GitHub token kit-config keeps for gh, so git over https signs in with it — for an https remote the token needs write access to kit-config's repository.
+- Uninstalling an app is held back, with the reason shown, if removing its login item fails first.
+
+🐛 Fixed
+- Settings that macOS manages itself, or whose values hold dates, no longer show up as changed settings in drift reports.
+- `kit prefs restore` now works when only settings files are stored, instead of reporting no settings stored.
+
 ## [0.6.10] - 2026-12-03
 
 🔧 Changed
