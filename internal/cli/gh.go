@@ -12,13 +12,13 @@ import (
 	"github.com/leeovery/kit/internal/kind/secret"
 )
 
-// ghToken is the token kit's gh commands are given (gh.Authed), read in
-// ctx as each starts, so one synced earlier in the run counts: the value
-// ~/.secrets.zsh holds for gh's variable, once kit-config declares that
-// secret for this Mac, in the shared file or its own. None before then, as
-// on a Mac kit's still setting up: gh signs in its own way. None, too, when
-// the config, its secrets or the file won't read, the run's log told why
-// once, not at every gh command.
+// ghToken is the token kit's gh and git commands are given (gh.Authed),
+// read in ctx as each starts, so one synced earlier in the run counts: the
+// value ~/.secrets.zsh holds for gh's variable, once kit-config declares
+// that secret for this Mac, in the shared file or its own. None before
+// then, as on a Mac kit's still setting up: gh signs in its own way. None,
+// too, when the config, its secrets or the file won't read, the run's log
+// told why once, not at every command.
 func (a *app) ghToken() gh.Token {
 	var told sync.Once
 	return func(ctx context.Context) (string, bool) {

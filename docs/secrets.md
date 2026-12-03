@@ -30,7 +30,7 @@ kit secret add ~/.ssh/id.pem --from id.pem
 kit secret add \
   "~/Library/Application Support/App/key" \
   --from key
-# gh's token: kit's gh commands get it too
+# gh's token: kit's gh and git commands get it
 kit secret add GH_TOKEN --field GitHub/gh
 ```
 
@@ -96,7 +96,7 @@ the token has synced.
   run. What needs a secret waits until then.
 - **A step of your own gets a secret only by name.** It declares `--secret NAME`: see
   [Steps](steps.md).
-- **`GH_TOKEN` serves kit's gh commands,** over gh's own sign-in.
+- **`GH_TOKEN` serves kit's gh and git commands,** over gh's own sign-in.
 - **Removing asks about the value.** `kit secret remove` takes it off the Mac.
   `--keep-value` or `--delete-value` says what happens in 1Password.
 

@@ -826,8 +826,8 @@ func stepAside(face render.Face) (back func()) {
 // commands is the runner a run's commands go through: on path, with env,
 // but a secrets store's that kit secret signin runs, open in another
 // terminal (relay.Via); a command whose sudo asks given what asks has for
-// it (askpassFor); a gh command given the GitHub token kit-config keeps for
-// it (ghToken); each reported to sink, and its output streamed there,
+// it (askpassFor); a gh or git command given the GitHub token kit-config
+// keeps for gh (ghToken); each reported to sink, and its output streamed there,
 // redacted, the values of the secrets it was given too; and those values
 // hidden in all it gives back (runner.Hidden).
 func (a *app) commands(path, env []string, sink event.Sink, asks func() *askpass.Server) runner.Runner {
@@ -836,9 +836,10 @@ func (a *app) commands(path, env []string, sink event.Sink, asks func() *askpass
 	streamed := runner.Streamed(observed, event.Changing, func(ctx context.Context, cmd runner.Command, line string) {
 		sink.Emit(event.Output{Time: a.Now(), Step: event.StepOf(ctx), Command: redact.Text(cmd.String()), Line: redact.Text(line, runner.SecretValues(ctx)...)})
 	})
-	// gh.Authed outermost, so all beneath it knows a gh command's token for
-	// a secret, to hide; runner.Hidden above what reports and streams
-	// commands, so what a command gives back reaches no caller unhidden.
+	// gh.Authed outermost, so all beneath it knows a gh or git command's
+	// token for a secret, to hide; runner.Hidden above what reports and
+	// streams commands, so what a command gives back reaches no caller
+	// unhidden.
 	return gh.Authed(runner.Hidden(streamed), a.ghToken())
 }
 

@@ -41,11 +41,12 @@ func ghTokens(env []string) []string {
 	return values
 }
 
-// Every gh command kit runs is given the GitHub token kit-config declares
-// for this Mac, as kit's secrets file holds it, so gh needs no sign-in of
-// its own; no other command is. Without the token declared for the Mac,
-// or synced, gh runs as it always has, whatever the file holds.
-func TestGHCommandsAreGivenTheDeclaredGitHubToken(t *testing.T) {
+// Every gh command kit runs, and every git command, whose credential helper
+// for GitHub is gh's, is given the GitHub token kit-config declares for
+// this Mac, as kit's secrets file holds it, so gh needs no sign-in of its
+// own; no other command is. Without the token declared for the Mac, or
+// synced, gh and git run as they always have, whatever the file holds.
+func TestGHAndGitCommandsAreGivenTheDeclaredGitHubToken(t *testing.T) {
 	for _, tc := range []struct {
 		name, scope, file string
 		given             bool
@@ -60,21 +61,19 @@ func TestGHCommandsAreGivenTheDeclaredGitHubToken(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			w := ghWorld(t, tc.scope, tc.file)
 			out, errOut, _ := w.run(t, "status")
-			ranGH := 0
+			ran := map[string]int{}
 			for _, c := range w.fake.Commands() {
-				values, isGH := ghTokens(c.Env), c.Name == gh.Program
+				values, takes := ghTokens(c.Env), c.Name == gh.Program || c.Name == "git"
 				switch {
-				case isGH && tc.given && !slices.Equal(values, []string{"plain-token-value"}):
+				case takes && tc.given && !slices.Equal(values, []string{"plain-token-value"}):
 					t.Errorf("%s was given %d values of %s, want the synced one", c, len(values), gh.TokenVariable)
-				case (!isGH || !tc.given) && values != nil:
+				case (!takes || !tc.given) && values != nil:
 					t.Errorf("%s was given %s", c, gh.TokenVariable)
 				}
-				if isGH {
-					ranGH++
-				}
+				ran[c.Name]++
 			}
-			if ranGH < 2 {
-				t.Errorf("ran %q; want gh for the extensions and kit-config's privacy", w.fake.Calls())
+			if ran[gh.Program] < 2 || ran["git"] == 0 {
+				t.Errorf("ran %q; want gh for the extensions and kit-config's privacy, and git for kit-config", w.fake.Calls())
 			}
 			if tc.given {
 				noSecretKept(t, w, out+errOut)
