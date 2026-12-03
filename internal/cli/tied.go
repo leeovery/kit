@@ -58,8 +58,8 @@ type tier struct {
 }
 
 // tiers are the sections of lines that can be there for one app alone: the
-// kinds' that say so (kind.Tied), in pipeline order, then kit prefs' files
-// and keys.
+// kinds' that say so (kind.Tied), in pipeline order, then kit prefs' files,
+// keys and apps.
 func (r *run) tiers() []tier {
 	var all []tier
 	for _, name := range r.allKinds {
@@ -68,7 +68,10 @@ func (r *run) tiers() []tier {
 		}
 	}
 	files := func(app apps.App, e config.Entry) string { return prefs.FileTiedTo(r.homeDir, app, e) }
-	return append(all, tier{kind: config.PrefsFilesKind, tied: files}, tier{kind: config.PrefsKeysKind, tied: prefs.KeysTiedTo})
+	return append(all,
+		tier{kind: config.PrefsFilesKind, tied: files},
+		tier{kind: config.PrefsKeysKind, tied: prefs.KeysTiedTo},
+		tier{kind: config.PrefsAppsKind, tied: prefs.AppsTiedTo})
 }
 
 // tieable are the lines of the tiers that removing could take out: this

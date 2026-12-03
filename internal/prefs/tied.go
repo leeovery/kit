@@ -24,6 +24,22 @@ func KeysTiedTo(app apps.App, e config.Entry) string {
 	return ""
 }
 
+// AppsTiedTo says why the [prefs apps] line e is there for app alone: the
+// app it says owns its domains is the app, or a helper inside it, by its
+// bundle id.
+func AppsTiedTo(app apps.App, e config.Entry) string {
+	words, err := config.Words(e.Value)
+	switch {
+	case err != nil || len(words) != 1:
+		return ""
+	case app.IsOwn(words[0]):
+		return "says whose settings are " + app.Name() + "'s"
+	case app.IsHelper(words[0]):
+		return "says whose settings are a helper's inside " + app.Name()
+	}
+	return ""
+}
+
 // FileTiedTo says why the [prefs files] line e is there for app alone, its
 // path in home: it's in the app's container, a group container named for
 // it, or its Application Support folder (by its bundle id, or its name), or

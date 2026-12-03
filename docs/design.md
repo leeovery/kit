@@ -915,7 +915,8 @@ offers to take them out too, in the same run and commit:
     config);
   - an MCP server, of any section, a project's too, whose command is inside the app (an
     argument naming it isn't enough);
-  - a `[prefs keys]` line whose domain is one of those bundle ids;
+  - a `[prefs keys]` line whose domain is one of those bundle ids, and a `[prefs apps]` line
+    whose app is;
   - a `[prefs files]` line in `~/Library/Containers/<id>`, a group container whose name holds
     an id whole, between dots (`group.<id>`, `<team>.<id>.shared`), `~/Library/Application
     Support/<id or the app's name>`, or `~/Library/Preferences/<id>.plist`; a wildcard in
@@ -934,9 +935,11 @@ offers to take them out too, in the same run and commit:
   while its app's still there (System Events tells a login item's bundle id from the app), and
   undeclared; a kit prefs line is undeclared alone. The commit is the cask's, its message
   naming them after it (`…, with login-item:<id>, prefs-keys:<id>`).
-- `--keep` and `--zap` are for the app's files, apart from this. Only `kit cask remove` looks
-  today: an App Store app's removal, an uninstall line and reconcile's uninstall leave tied
-  lines as before.
+- `--keep` and `--zap` are for the app's files, apart from this. A copied uninstall line of a
+  cask (`kit brew uninstall --cask <name>`) is the same removal: its casks' tied lines are found,
+  asked about and taken out first the same way, `--remove-lines` and `--keep-lines` kit's own
+  flags in the line (`readLine`, `lineTied`). An App Store app's removal and reconcile's
+  uninstall leave tied lines as before.
 
 Adding and removing both handle each name on its own (one
 failing leaves the others), then commit the config's changed files, with a message saying what, for which Mac and why, and push to
@@ -961,7 +964,9 @@ what else the help says), how to find a line's names (`Names`) and which kinds t
   kit's own add does: npm's version and Composer's constraint as typed, a tap's thing with its
   tap, a cask declared as one when brew installed it so. A file's path or an address can't be
   declared, so it's refused.
-- kit's own flags in the line are `--shared` and `--note` (none of these programs has either);
+- kit's own flags in the line are `--shared` and `--note`, and, in an uninstall line whose
+  things can be casks, `--remove-lines` and `--keep-lines` (none of these programs has any);
+  `--note` in an uninstall, and the lines flags in an install, are refused;
   every other word goes to the program, kit's names included, as brew's `--verbose`, so kit's
   global flags go before the kind's name (`lineAfter`). cobra parses none of the line
   (`DisableFlagParsing`).

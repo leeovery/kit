@@ -101,11 +101,11 @@ func clashes(cmd *cobra.Command) []string {
 
 // --note is an install's alone.
 func TestReadLine(t *testing.T) {
-	l, err := readLine([]string{"--cask", "--note", "why", "--shared", "firefox"}, true)
+	l, err := readLine([]string{"--cask", "--note", "why", "--shared", "firefox"}, true, true)
 	if err != nil || l.note != "why" || !l.shared || !slices.Equal(l.args, []string{"--cask", "firefox"}) {
 		t.Errorf("readLine = %+v, %v", l, err)
 	}
-	if _, err := readLine([]string{"--note=why", "firefox"}, false); !errors.Is(err, errNoteUninstalling) {
+	if _, err := readLine([]string{"--note=why", "firefox"}, false, true); !errors.Is(err, errNoteUninstalling) {
 		t.Errorf("readLine of an uninstall's --note = %v, want it refused", err)
 	}
 }

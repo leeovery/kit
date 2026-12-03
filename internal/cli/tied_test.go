@@ -106,6 +106,8 @@ func TestRemovingACaskFindsTheLinesForItsAppAlone(t *testing.T) {
 		{name: "its settings files", header: "prefs files", lines: "~/Library/Containers/com.example.app/Data/x.json\n~/Library/Preferences/com.example.app.plist\n",
 			tied: []string{"prefs-files:~/Library/Containers/com.example.app/Data/x.json", "prefs-files:~/Library/Preferences/com.example.app.plist"}},
 		{name: "a vendor's settings files", header: "prefs files", lines: "~/Library/Group Containers/TEAM.com.example/x.json\n~/Library/Application Support/Example App Pro\n"},
+		{name: "whose settings it says are its", header: "prefs apps", lines: "com.example.shared com.example.app\n", tied: []string{"prefs-apps:com.example.shared"}},
+		{name: "whose settings it says are another app's", header: "prefs apps", lines: "com.example.app com.example.application\n"},
 		{name: "the shared file's", scope: "shared", header: "macos login items", lines: "com.example.app\n"},
 		{name: "another Mac's", scope: "studio", header: "macos login items", lines: "com.example.app\n"},
 	} {
@@ -246,5 +248,81 @@ func TestRemovingASharedCasksLines(t *testing.T) {
 	}
 	if shared, laptop := w.readSection(t, "shared", "prefs files"), w.readSection(t, "laptop", "prefs keys"); shared != "" || laptop != "" {
 		t.Errorf("shared's [prefs files] = %q, laptop's [prefs keys] = %q; want both out", shared, laptop)
+	}
+}
+
+// lineWorldTied is tiedWorld, with exampleLines, for a copied line: brew
+// finds no formula example-app, and lists the cask till it's uninstalled.
+func lineWorldTied(t *testing.T) *world {
+	t.Helper()
+	w := tiedWorld(t, false, exampleLines)
+	w.notAFormula("example-app")
+	w.fake.On("brew", "list", "--cask", "--full-name", "-1").Prints("ghostty\nexample-app\n").Then().Prints("ghostty\n")
+	return w
+}
+
+// A copied uninstall line of a cask is the same removal: the lines kit-config
+// has for its app alone are found, asked about at a terminal, and taken out
+// first with --remove-lines, which kit takes out of the line, as it does
+// --shared; kept with --keep-lines; refused without a terminal or either,
+// before the line runs.
+func TestAnUninstallLineOfACaskTakesItsLines(t *testing.T) {
+	w := lineWorldTied(t)
+	takesOut(w)
+	w.fake.On("brew", "uninstall", "--cask", "example-app")
+	w.expectSync(t, []string{"laptop/declarations"}, "kit brew uninstall example-app (laptop), with "+strings.Join(exampleTied, ", "))
+	out, errOut, code := w.run(t, "brew", "uninstall", "--cask", "--remove-lines", "example-app")
+	if code != 0 || !strings.Contains(out, "login-item:com.example.app.launcher ok removed from login items; out of laptop\n") {
+		t.Fatalf("kit brew uninstall --remove-lines printed\n%s%s exit %d", out, errOut, code)
+	}
+	sections(t, w, exampleLeft)
+	calls := w.fake.Calls()
+	if i, j := slices.Index(calls, "claude mcp remove -s user example"), slices.Index(calls, "brew uninstall --cask example-app"); i < 0 || j < i {
+		t.Errorf("ran %q, want its lines taken off before the line runs", calls)
+	}
+
+	w = lineWorldTied(t)
+	w.terminal = true
+	w.choose = func(string, []string) (int, error) { return 1, nil }
+	takesOut(w)
+	w.fake.On("brew", "uninstall", "--cask", "example-app")
+	w.expectSync(t, []string{"laptop/declarations"}, "kit brew uninstall example-app (laptop), with "+strings.Join(exampleTied, ", "))
+	if _, errOut, code := w.run(t, "brew", "uninstall", "--cask", "example-app"); code != 0 || !slices.Equal(w.asked, []string{exampleAsks}) {
+		t.Errorf("kit brew uninstall at a terminal: exit %d (%s), asked %q; want its lines asked about", code, errOut, w.asked)
+	}
+	sections(t, w, exampleLeft)
+
+	w = lineWorldTied(t)
+	w.fake.On("brew", "uninstall", "--cask", "example-app")
+	w.expectSync(t, []string{"laptop/declarations"}, "kit brew uninstall example-app (laptop)")
+	if _, errOut, code := w.run(t, "brew", "uninstall", "--cask", "example-app", "--keep-lines"); code != 0 {
+		t.Errorf("kit brew uninstall --keep-lines: exit %d (%s)", code, errOut)
+	}
+	sections(t, w, exampleLines)
+
+	w = lineWorldTied(t)
+	_, errOut, code = w.run(t, "brew", "uninstall", "--cask", "example-app")
+	if want := "--remove-lines takes them out too, --keep-lines keeps them"; code == 0 || !strings.Contains(errOut, want) || ran(w, "brew uninstall --cask example-app") {
+		t.Errorf("kit brew uninstall without a terminal printed %q, exit %d, ran %q; want it refused before the line runs: %q", errOut, code, w.fake.Calls(), want)
+	}
+}
+
+// --remove-lines and --keep-lines are an uninstall's, not both; and only a
+// line whose things can be casks' apps takes them, its help saying so.
+func TestALinesLinesFlags(t *testing.T) {
+	w := lineWorldTied(t)
+	for _, line := range [][]string{
+		{"brew", "install", "--cask", "--remove-lines", "example-app"},
+		{"brew", "uninstall", "--cask", "--remove-lines", "--keep-lines", "example-app"},
+	} {
+		if _, errOut, code := w.run(t, line...); code != 2 || !strings.Contains(errOut, "--remove-lines") || len(w.fake.Calls()) != 0 {
+			t.Errorf("kit %s printed %q, exit %d, ran %q; want it refused", strings.Join(line, " "), errOut, code, w.fake.Calls())
+		}
+	}
+	if out, _, _ := w.run(t, "brew", "uninstall", "--help"); !strings.Contains(out, "--remove-lines") {
+		t.Errorf("kit brew uninstall --help printed\n%s\nwant --remove-lines", out)
+	}
+	if out, _, _ := w.run(t, "npm", "uninstall", "--help"); strings.Contains(out, "--remove-lines") {
+		t.Errorf("kit npm uninstall --help printed\n%s\nwant no --remove-lines", out)
 	}
 }

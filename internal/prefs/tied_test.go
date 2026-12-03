@@ -64,3 +64,22 @@ func TestFilesTiedToAnApp(t *testing.T) {
 		}
 	}
 }
+
+// A [prefs apps] line is tied to an app when the app it says owns its
+// domains is the app, or a helper inside it, case aside: never another app
+// whose id starts the same, nor a line that doesn't read as one id.
+func TestAppsLinesTiedToAnApp(t *testing.T) {
+	for _, tt := range []struct{ domain, app, want string }{
+		{"com.example.shared", "com.example.monitor", "says whose settings are Example Monitor's"},
+		{"group.example.*", "Com.Example.Monitor", "says whose settings are Example Monitor's"},
+		{"com.example.agent", "com.example.monitor.helper", "says whose settings are a helper's inside Example Monitor"},
+		{"com.example.monitor", "com.example.monitor-pro", ""},
+		{"com.example.monitor", "com.example.monitor.other", ""},
+		{"com.example.monitor", "com.example.monitor com.example.other", ""},
+		{"com.example.monitor", `"com.example.monitor`, ""},
+	} {
+		if got := prefs.AppsTiedTo(monitor, config.Entry{Name: tt.domain, Value: tt.app}); got != tt.want {
+			t.Errorf("AppsTiedTo(%s %s) = %q, want %q", tt.domain, tt.app, got, tt.want)
+		}
+	}
+}

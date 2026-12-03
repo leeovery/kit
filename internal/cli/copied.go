@@ -11,6 +11,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/leeovery/kit/internal/kind"
+	"github.com/leeovery/kit/internal/kinds"
 	"github.com/leeovery/kit/internal/look"
 	"github.com/leeovery/kit/internal/redact"
 	"github.com/leeovery/kit/internal/runner"
@@ -51,11 +52,25 @@ func addLineCommands(a *app, cmd *cobra.Command, d kind.Descriptor) {
 				"A name still installed stays declared. %[5]sThe change is committed and pushed to the config repository.", program, uninstall, noun, install, dryRunSaid(l.Uninstall.DryRun, "undeclared")),
 			fmt.Sprintf("One declared for every Mac needs --shared, which takes it out of the shared file, every Mac's list: "+
 				"without it, the whole line is refused before anything runs. %s", l.Uninstall.More),
-			fmt.Sprintf("kit's own flag in the line is --shared; kit's other flags go before %s.", noun),
+			ownUninstallFlags(d),
 		))
 	uninstalls.Flags().Bool("shared", false, "take it out of the shared file, every Mac's list")
+	if lineTies(d) {
+		uninstalls.Flags().Bool("remove-lines", false, "take out the lines kit-config has for an app it uninstalls alone too, without asking")
+		uninstalls.Flags().Bool("keep-lines", false, "keep the lines kit-config has for an app it uninstalls alone, without asking")
+	}
 	parentOf(cmd, l.Install, program).AddCommand(installs)
 	parentOf(cmd, l.Uninstall, program).AddCommand(uninstalls)
+}
+
+// ownUninstallFlags is what an uninstall line's help says of kit's own
+// flags in it.
+func ownUninstallFlags(d kind.Descriptor) string {
+	if !lineTies(d) {
+		return fmt.Sprintf("kit's own flag in the line is --shared; kit's other flags go before %s.", d.Name)
+	}
+	return fmt.Sprintf("kit's own flags in the line are --shared, and --remove-lines and --keep-lines, which say what becomes of the lines kit-config has for an app it uninstalls alone, "+
+		"as kit cask remove asks at a terminal: without a terminal, an app with such lines needs one. kit's other flags go before %s.", d.Name)
 }
 
 // dryRunSaid says a line with one of dryRun, a verb's flags for a dry run,
@@ -114,7 +129,7 @@ func (a *app) lineCommand(d kind.Descriptor, v kind.LineVerb, installs bool, sho
 			return err
 		},
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			l, err := readLine(given, installs)
+			l, err := readLine(given, installs, lineTies(d))
 			switch {
 			case err != nil:
 				return usageError{err}
@@ -165,29 +180,44 @@ func (a *app) lineAfter(cmd *cobra.Command) (named, line []string, err error) {
 // copiedLine is a line copied for a kind's program: the program's verb, as
 // words, and as typed, which the program runs, an alias perhaps, as npm's
 // i; whether it installs; the arguments after it, kit's own flags taken
-// out: --shared; --note, for an install; and -h or --help, which show
-// kit's help; the names in it; and whether it's a dry run.
+// out: --shared; --note, for an install; --remove-lines and --keep-lines,
+// for an uninstall whose things can be apps with lines of their own; and
+// -h or --help, which show kit's help; the names in it; and whether it's a
+// dry run.
 type copiedLine struct {
-	verb, typed      []string
-	args, names      []string
-	installs, dryRun bool
-	shared, help     bool
-	note             string
+	verb, typed            []string
+	args, names            []string
+	installs, dryRun       bool
+	shared, help           bool
+	removeLines, keepLines bool
+	note                   string
 }
 
-// errNoteUninstalling is --note given to an uninstall.
-var errNoteUninstalling = errors.New("--note records why a name's declared: an uninstall declares nothing, so takes none")
+// errNoteUninstalling is --note given to an uninstall; errLinesInstalling,
+// --remove-lines or --keep-lines given to an install.
+var (
+	errNoteUninstalling = errors.New("--note records why a name's declared: an uninstall declares nothing, so takes none")
+	errLinesInstalling  = errors.New("--remove-lines and --keep-lines say what becomes of an uninstalled app's lines: an install takes neither")
+)
 
 // readLine takes kit's own flags out of args, a line copied for a program,
-// --note among them for an install, its value after it or after an =.
-func readLine(args []string, installs bool) (copiedLine, error) {
+// --note among them for an install, its value after it or after an =, and,
+// for a program whose things can be apps with lines of their own (ties),
+// --remove-lines and --keep-lines.
+func readLine(args []string, installs, ties bool) (copiedLine, error) {
 	var l copiedLine
 	for i := 0; i < len(args); i++ {
 		arg := args[i]
 		note, noted := strings.CutPrefix(arg, "--note=")
+		lines := ties && (arg == "--remove-lines" || arg == "--keep-lines")
 		switch {
 		case arg == "--shared":
 			l.shared = true
+		case lines && installs:
+			return l, errLinesInstalling
+		case lines:
+			l.removeLines = l.removeLines || arg == "--remove-lines"
+			l.keepLines = l.keepLines || arg == "--keep-lines"
 		case arg == "-h" || arg == "--help":
 			l.help = true
 		case (noted || arg == "--note") && !installs:
@@ -203,7 +233,23 @@ func readLine(args []string, installs bool) (copiedLine, error) {
 			l.args = append(l.args, arg)
 		}
 	}
+	if l.removeLines && l.keepLines {
+		return l, errors.New("--remove-lines or --keep-lines, not both")
+	}
 	return l, nil
+}
+
+// lineTies reports whether d's line can name things whose apps have lines
+// of their own, as a cask's in brew's does (kind.Help's Ties).
+func lineTies(d kind.Descriptor) bool {
+	names := []string{d.Name}
+	if d.Help.Line.Kinds != nil {
+		names = d.Help.Line.Kinds(nil)
+	}
+	return slices.ContainsFunc(names, func(name string) bool {
+		k, _ := kinds.Named(name)
+		return k.Help != nil && k.Help.Ties
+	})
 }
 
 // copiedKinds are the run's kind d describes, which runs a line, as a kind
