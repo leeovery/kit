@@ -23,17 +23,23 @@ import (
 )
 
 // removeOptions are removing's flags: --shared; and, for apps, --zap and
-// --keep, saying what becomes of the files and settings they leave.
+// --keep, saying what becomes of the files and settings they leave, and
+// --remove-lines and --keep-lines, of the lines kit-config has for them
+// alone.
 type removeOptions struct {
-	shared, zap, keep bool
+	shared, zap, keep      bool
+	removeLines, keepLines bool
 }
 
 func (a *app) remove(ctx context.Context, r *run, kindName string, names []string, opts removeOptions) error {
 	if _, line := lineKinds[kindName]; line {
 		return a.removeLines(ctx, r, kindName, names, opts.shared)
 	}
-	if opts.zap && opts.keep {
+	switch {
+	case opts.zap && opts.keep:
 		return errors.New("--zap or --keep, not both")
+	case opts.removeLines && opts.keepLines:
+		return errors.New("--remove-lines or --keep-lines, not both")
 	}
 	k, err := r.kindNamed(kindName)
 	if err != nil {
@@ -49,12 +55,25 @@ func (a *app) remove(ctx context.Context, r *run, kindName string, names []strin
 	if err != nil {
 		return err
 	}
+	tied, err := a.tiedLines(ctx, r, k, removing, opts)
+	if err != nil {
+		return err
+	}
 	// What uninstalling will need an administrator's password for, it's
 	// asked for first, Touch ID where sudo has it, as adding does.
 	ctx, _, stop := a.holdAdmin(ctx, r, map[string][]string{kindName: removing})
 	defer stop()
 	_, leaves := k.(kind.Leaver)
-	c := startChanges(r, names)
+	rows := tiedSteps(tied)
+	for _, name := range names {
+		rows = append(rows, event.Step{Name: name, Title: name})
+	}
+	c := startChangesOf(r, rows, nil)
+	// A login item's taken off by its app's bundle id, which System Events
+	// reads from the app: its tied lines go while the app's still there.
+	for _, t := range tied {
+		c.step(ctx, t.id(), func(ctx context.Context) check.Result { return t.remove(ctx, r, c, opts.shared) })
+	}
 	for _, name := range names {
 		c.step(ctx, name, func(ctx context.Context) check.Result {
 			res := removeOne(ctx, r, c, k, name, opts.shared, how[name])
@@ -64,7 +83,7 @@ func (a *app) remove(ctx context.Context, r *run, kindName string, names []strin
 			return res
 		})
 	}
-	c.sync(ctx, commitMessage("remove", kindName, names, r.machine, ""))
+	c.sync(ctx, commitMessage("remove", kindName, names, r.machine, "")+tiedSaid(tied))
 	return c.finish()
 }
 

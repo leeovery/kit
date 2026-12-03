@@ -56,6 +56,9 @@ func TestEveryKindIsComplete(t *testing.T) {
 		if _, leaves := made.(kind.Leaver); leaves != k.Apps || k.Apps != (k.Help != nil && k.Help.Leaves != "" && k.Help.Takes != "") {
 			t.Errorf("%s: it says what its things leave %v, its things are apps %v, its help %+v: want all or none", k.Name, leaves, k.Apps, k.Help)
 		}
+		if _, ties := made.(kind.AppInstaller); ties != (k.Help != nil && k.Help.Ties) || ties && !k.Apps {
+			t.Errorf("%s: it finds the apps its things install %v, its help says removing one finds their lines %v, its things are apps %v: want both or neither, and only for apps", k.Name, ties, k.Help != nil && k.Help.Ties, k.Apps)
+		}
 		lined := k.Help != nil && k.Help.Line != nil
 		if _, lines := made.(kind.Liner); lines != lined {
 			t.Errorf("%s: it runs a line copied for its program %v, its help has a line's %v: want both or neither", k.Name, lines, lined)

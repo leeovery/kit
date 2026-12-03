@@ -22,6 +22,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/leeovery/kit/internal/apps"
 	"github.com/leeovery/kit/internal/config"
 	"github.com/leeovery/kit/internal/kind"
 	"github.com/leeovery/kit/internal/runner"
@@ -395,4 +396,15 @@ func decode(data []byte, v any) error {
 		return errors.New("not JSON kit reads: something after the object")
 	}
 	return nil
+}
+
+// TiedTo says why the server e declares is there for app alone: the
+// program it runs is inside the app.
+func (m *MCP) TiedTo(app apps.App, e config.Entry) string {
+	def, _, err := readValue(e.Value)
+	command, _ := def["command"].(string)
+	if err != nil || command == "" || !app.Holds(tilde.Expand(m.home, command)) {
+		return ""
+	}
+	return "runs a program inside " + app.Name()
 }

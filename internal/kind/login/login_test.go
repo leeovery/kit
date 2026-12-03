@@ -8,6 +8,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/leeovery/kit/internal/apps"
 	"github.com/leeovery/kit/internal/check"
 	"github.com/leeovery/kit/internal/config"
 	"github.com/leeovery/kit/internal/hold"
@@ -230,5 +231,25 @@ func TestFind(t *testing.T) {
 	}
 	if _, err := l.Find(t.Context(), "Nothing Like It"); err == nil || !strings.Contains(err.Error(), "no app called Nothing Like It") {
 		t.Errorf("Find() of no app = %v", err)
+	}
+}
+
+// A login item is tied to an app when it opens the app, or a helper inside
+// it, by its bundle id, case aside: never another app's helper whose id
+// starts the same, nor one declared by its name.
+func TestLoginItemsTiedToAnApp(t *testing.T) {
+	app := apps.App{Path: "/Applications/Example Monitor.app", ID: "com.example.monitor", Helpers: []string{"com.example.monitor.LaunchAtLogin"}}
+	l := login.New(runnertest.New(t), "/home")
+	for name, want := range map[string]string{
+		"com.example.monitor":               "opens Example Monitor at login",
+		"com.example.monitor.launchatlogin": "opens a helper inside Example Monitor at login",
+		"com.example.monitor-pro":           "",
+		"com.example.monitor.agent":         "",
+		"com.example":                       "",
+		"Example-Monitor":                   "",
+	} {
+		if got := l.TiedTo(app, config.Entry{Name: name}); got != want {
+			t.Errorf("TiedTo(%s) = %q, want %q", name, got, want)
+		}
 	}
 }

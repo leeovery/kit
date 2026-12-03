@@ -1,0 +1,8 @@
+kit cask remove example-app · laptop
+login-item:com.example.app.launcher ok removed from login items; out of laptop
+claude-mcp:example ok removed from Claude Code; out of laptop
+prefs-files:~/Library/Application Support/Example App/config.json ok out of laptop
+prefs-keys:com.example.app ok out of laptop
+example-app ok uninstalled; out of laptop
+kit-config ok committed and pushed laptop/declarations
+Nothing needs attention

@@ -124,6 +124,16 @@ func leavesWhat(h *kind.Help) string {
 	return "\n\n" + strings.Join(look.Wrap(text, 78), "\n")
 }
 
+// tiedWhat is what removing says of the lines kit-config has for an app
+// alone, in its help.
+func tiedWhat() string {
+	text := "kit-config may have lines for its app alone: a login item opening it, a Claude Code MCP server " +
+		"running a program inside it, and [prefs keys] and [prefs files] lines for its settings. " +
+		"At a terminal, kit lists them and asks whether to take them out too, each as its own kind's remove would. " +
+		"--remove-lines takes them out, and --keep-lines keeps them, without asking; without a terminal, kit needs one of them."
+	return "\n\n" + strings.Join(look.Wrap(text, 78), "\n")
+}
+
 // newKindCommand is kit <kind>: adding and removing d's things, and turning
 // them off and on, when they can be.
 func newKindCommand(a *app, d kind.Descriptor) *cobra.Command {
@@ -160,6 +170,9 @@ on.`
 	if d.Apps {
 		long += leavesWhat(n)
 	}
+	if n.Ties {
+		long += tiedWhat()
+	}
 	remove := &cobra.Command{
 		Use:     "remove <name>...",
 		Aliases: []string{"rm"},
@@ -176,6 +189,10 @@ on.`
 	if d.Apps {
 		remove.Flags().BoolVar(&ropts.zap, "zap", false, "remove "+n.Leaves+" too, without asking")
 		remove.Flags().BoolVar(&ropts.keep, "keep", false, "keep "+n.Leaves+", without asking")
+	}
+	if n.Ties {
+		remove.Flags().BoolVar(&ropts.removeLines, "remove-lines", false, "take out the lines kit-config has for its app alone too, without asking")
+		remove.Flags().BoolVar(&ropts.keepLines, "keep-lines", false, "keep the lines kit-config has for its app alone, without asking")
 	}
 	cmd.AddCommand(add, remove)
 	if n.Line != nil {

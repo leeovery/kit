@@ -656,7 +656,7 @@ kit setup                    Set up a Mac in use: kit-config made or joined, the
 
 What kit manages, a command each:
 kit <kind> add <name>...     Install, and declare for this Mac   [--shared] [--temp] [--note]
-kit <kind> remove <name>...  Uninstall, and undeclare            [--shared] [--zap] [--keep] (apps)
+kit <kind> remove <name>...  Uninstall, and undeclare            [--shared] [--zap] [--keep] (apps) [--remove-lines] [--keep-lines] (casks)
     (brew, cask, mas, npm, composer, gh, claude-mcp, claude-skill, login-item,
      defaults, power, git-config, backup-exclusion, spotlight-exclusion)
 kit <kind> <verb> <line>...  A line copied for the kind's program, run as given, then what it installed declared   [--shared] [--note]
@@ -898,7 +898,47 @@ that can't be taken off the pending list leave it undeclared all the same, the s
 so. `--zap` and `--keep` answer without asking, and never together; without a terminal, they're
 kept, the output saying so and that `--zap` removes them. An app leaving nothing is never asked
 about; `--zap` on one not installed says it had nothing to remove. The kind knows its app's leftovers (a `Leaver`); kit's
-core never knows Homebrew's zap. Adding and removing both handle each name on its own (one
+core never knows Homebrew's zap.
+
+**A removed cask's tied lines** (the maintainer, 3 Dec 2026, after an app's login item, MCP server
+and kit prefs lines outlived its cask). kit-config may hold lines only a cask's app has a use
+for; once the app's gone they're drift and failing checks. Removing a cask finds them and
+offers to take them out too, in the same run and commit:
+- **Finding them** is from data, before anything's uninstalled: the cask's apps (`kind.AppInstaller`:
+  its install receipt's app artifacts, else brew info's, in the folder casks install into, those
+  there), each read as an `apps.App` (its Info.plist's bundle id, and its helpers', as
+  `apps.WithHelpers` finds them). Then a kind whose lines can be tied says which of its lines
+  are (`kind.Tied`), and kit prefs' sections are matched the same way:
+  - a login item whose bundle id is the app's, or a helper's inside it, case aside (the
+    declared id, matched against what's read from the bundle, rather than a prefix: another
+    vendor's app can share one, and a login item's path, System Events' to tell, isn't in the
+    config);
+  - an MCP server, of any section, a project's too, whose command is inside the app (an
+    argument naming it isn't enough);
+  - a `[prefs keys]` line whose domain is one of those bundle ids;
+  - a `[prefs files]` line in `~/Library/Containers/<id>`, a group container whose name holds
+    an id whole, between dots (`group.<id>`, `<team>.<id>.shared`), `~/Library/Application
+    Support/<id or the app's name>`, or `~/Library/Preferences/<id>.plist`; a wildcard in
+    that folder's name leaves it out.
+  A line is tied only on a plain match: kit leaves out what it isn't sure of. The lines looked
+  at are this Mac's, and the shared file's with `--shared`, as removing's scopes are; one the
+  cask's removal is refused for (declared for every Mac without `--shared`) has none looked for.
+- **Asking.** At a terminal, after the question about what the app leaves, kit asks once for
+  each cask with any ("<app>'s lines in kit-config": `Keep them`, the default, or `Remove
+  them`), listing each line under it with its section and why it's tied. `--remove-lines` and
+  `--keep-lines` answer without asking, never together; without a terminal, a cask with tied
+  lines is refused before anything's done, naming them and both flags. With none found, or
+  `--keep-lines`, removing is as it was (`--keep-lines` looks for nothing).
+- **Taking them out.** Each is a step of its own (its kind and name, as reconcile's items),
+  before the casks': taken off the Mac as `kit <kind> remove` would (`removeOne`), a login item
+  while its app's still there (System Events tells a login item's bundle id from the app), and
+  undeclared; a kit prefs line is undeclared alone. The commit is the cask's, its message
+  naming them after it (`…, with login-item:<id>, prefs-keys:<id>`).
+- `--keep` and `--zap` are for the app's files, apart from this. Only `kit cask remove` looks
+  today: an App Store app's removal, an uninstall line and reconcile's uninstall leave tied
+  lines as before.
+
+Adding and removing both handle each name on its own (one
 failing leaves the others), then commit the config's changed files, with a message saying what, for which Mac and why, and push to
 main, pulling with rebase first. A push that fails leaves the commit, and says so.
 

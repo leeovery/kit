@@ -10,6 +10,7 @@ import (
 	"syscall"
 	"testing"
 
+	"github.com/leeovery/kit/internal/apps"
 	"github.com/leeovery/kit/internal/check"
 	"github.com/leeovery/kit/internal/config"
 	"github.com/leeovery/kit/internal/kind"
@@ -242,5 +243,32 @@ func TestReadAgainAfresh(t *testing.T) {
 	}
 	if err != nil || len(installed) != 1 || installed[0].Name != "docs" {
 		t.Errorf("Installed() = %+v, %v; want docs alone", installed, err)
+	}
+}
+
+// A server is tied to an app when the program it runs is inside the app,
+// declared by options or as JSON, a project's or the user's: never one
+// running a program elsewhere, one passing the app's path as an argument,
+// a URL's, nor one whose line doesn't read.
+func TestServersTiedToAnApp(t *testing.T) {
+	app := apps.App{Path: "/Applications/Example Monitor.app", ID: "com.example.monitor"}
+	m := mcp.New(runnertest.New(t), "/home")
+	const tied = "runs a program inside Example Monitor"
+	for _, tt := range []struct {
+		name, value, want string
+	}{
+		{"monitor", `-- "/Applications/Example Monitor.app/Contents/MacOS/monitor-mcp" --stdio`, tied},
+		{"~/Code/site:monitor", `--env LEVEL=1 -- "/Applications/Example Monitor.app/Contents/Resources/mcp"`, tied},
+		{"monitor-json", `{"type":"stdio","command":"/Applications/Example Monitor.app/Contents/MacOS/monitor-mcp","cwd":"/tmp"}`, tied},
+		{"off", `--off -- "/Applications/Example Monitor.app/Contents/MacOS/monitor-mcp"`, tied},
+		{"elsewhere", `-- /opt/homebrew/bin/monitor-mcp`, ""},
+		{"sibling", `-- "/Applications/Example Monitor Pro.app/Contents/MacOS/monitor-mcp"`, ""},
+		{"argument", `-- node "/Applications/Example Monitor.app/Contents/Resources/server.js"`, ""},
+		{"url", `--transport http https://monitor.example.com/mcp`, ""},
+		{"unread", `--nonsense`, ""},
+	} {
+		if got := m.TiedTo(app, config.Entry{Name: tt.name, Value: tt.value}); got != tt.want {
+			t.Errorf("TiedTo(%s %s) = %q, want %q", tt.name, tt.value, got, tt.want)
+		}
 	}
 }
