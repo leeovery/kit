@@ -64,18 +64,21 @@ func (a *app) remove(ctx context.Context, r *run, kindName string, names []strin
 	ctx, _, stop := a.holdAdmin(ctx, r, map[string][]string{kindName: removing})
 	defer stop()
 	_, leaves := k.(kind.Leaver)
-	rows := tiedSteps(tied)
+	first, after := splitTied(tied)
+	rows := tiedSteps(first)
 	for _, name := range names {
 		rows = append(rows, event.Step{Name: name, Title: name})
 	}
-	c := startChangesOf(r, rows, nil)
+	c := startChangesOf(r, append(rows, tiedSteps(after)...), nil)
 	// A login item's taken off by its app's bundle id, which System Events
-	// reads from the app: its tied lines go while the app's still there.
-	for _, t := range tied {
-		c.step(ctx, t.id(), func(ctx context.Context) check.Result { return t.remove(ctx, r, c, opts.shared) })
+	// reads from the app: it goes while the app's still there, and one that
+	// fails keeps the app, as the rest of its lines are kept once the app's
+	// uninstall fails.
+	for _, t := range first {
+		c.takeOut(ctx, r, t, opts.shared)
 	}
 	for _, name := range names {
-		c.step(ctx, name, func(ctx context.Context) check.Result {
+		c.stepHeldBy(ctx, name, heldBy(first, name), func(ctx context.Context) check.Result {
 			res := removeOne(ctx, r, c, k, name, opts.shared, how[name])
 			if opts.zap && leaves && res.State == check.OK && !slices.Contains(removing, name) {
 				res = res.Adding("nothing for --zap to remove")
@@ -83,7 +86,10 @@ func (a *app) remove(ctx context.Context, r *run, kindName string, names []strin
 			return res
 		})
 	}
-	c.sync(ctx, commitMessage("remove", kindName, names, r.machine, "")+tiedSaid(tied))
+	for _, t := range after {
+		c.takeOut(ctx, r, t, opts.shared, t.of)
+	}
+	c.sync(ctx, commitMessage("remove", kindName, names, r.machine, "")+c.tiedSaid(tied))
 	return c.finish()
 }
 

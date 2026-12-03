@@ -18,11 +18,16 @@ import (
 )
 
 // tiedLine is a line of kit-config's there for an app alone, which removing
-// the app finds: its entry, in its tier's section, and why it's tied.
+// the app finds: its entry, in its tier's section, and why it's tied; of,
+// the name of what installed the app, as removing names it; and first,
+// whether it's taken off while the app's still there, as its kind's things
+// are applied after the app's (Descriptor's After), as a login item is.
 type tiedLine struct {
 	tier
 	entry config.Entry
 	why   string
+	of    string
+	first bool
 }
 
 // id is what its step's called: its kind and its name, as reconcile's items
@@ -140,7 +145,11 @@ func (a *app) tiedLines(ctx context.Context, r *run, k kind.Kind, names []string
 		if len(tied) == 0 {
 			continue
 		}
-		take, err := a.takingOut(ctx, found[0].Name(), tied, opts.removeLines)
+		for i := range tied {
+			tied[i].of = name
+			tied[i].first = tied[i].k != nil && slices.Contains(descriptorOf(tied[i].k).After, k.Name())
+		}
+		take, err := a.takingOut(ctx, appsNamed(found), tied, opts.removeLines)
 		if err != nil {
 			return nil, err
 		}
@@ -149,6 +158,15 @@ func (a *app) tiedLines(ctx context.Context, r *run, k kind.Kind, names []string
 		}
 	}
 	return taking, nil
+}
+
+// appsNamed is the apps found, by their names, in a sentence.
+func appsNamed(found []apps.App) string {
+	names := make([]string, len(found))
+	for i, app := range found {
+		names[i] = app.Name()
+	}
+	return look.InWords(names)
 }
 
 // takingOut settles whether the lines tied to the app called app come out
@@ -176,6 +194,36 @@ func (a *app) takingOut(ctx context.Context, app string, tied []tiedLine, remove
 	return i == 1, err
 }
 
+// splitTied splits tied into those taken off while their apps are still
+// there, first, and the rest, once they've gone.
+func splitTied(tied []tiedLine) (first, after []tiedLine) {
+	for _, t := range tied {
+		if t.first {
+			first = append(first, t)
+		} else {
+			after = append(after, t)
+		}
+	}
+	return first, after
+}
+
+// heldBy are the ids of those of first tied to the app name installed:
+// should one fail, the app stays, so its uninstall is held back.
+func heldBy(first []tiedLine, name string) []string {
+	var ids []string
+	for _, t := range first {
+		if t.of == name {
+			ids = append(ids, t.id())
+		}
+	}
+	return ids
+}
+
+// takeOut takes t out as a step, held back should one of by fail.
+func (c *changes) takeOut(ctx context.Context, r *run, t tiedLine, shared bool, by ...string) {
+	c.stepHeldBy(ctx, t.id(), by, func(ctx context.Context) check.Result { return t.remove(ctx, r, c, shared) })
+}
+
 // tiedSteps are the steps taking tied out, each named by its id.
 func tiedSteps(tied []tiedLine) []event.Step {
 	steps := make([]event.Step, len(tied))
@@ -194,11 +242,12 @@ func tiedIDs(tied []tiedLine) []string {
 	return ids
 }
 
-// tiedSaid is what a commit message says of tied, taken out with what it's
-// of: nothing, when there are none.
-func tiedSaid(tied []tiedLine) string {
-	if len(tied) == 0 {
+// tiedSaid is what a commit message says of those of tied c took out, with
+// what they're of: nothing, when there are none.
+func (c *changes) tiedSaid(tied []tiedLine) string {
+	done := slices.DeleteFunc(slices.Clone(tied), func(t tiedLine) bool { return c.failed[t.id()] })
+	if len(done) == 0 {
 		return ""
 	}
-	return ", with " + strings.Join(tiedIDs(tied), ", ")
+	return ", with " + strings.Join(tiedIDs(done), ", ")
 }

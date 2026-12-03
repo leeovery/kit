@@ -39,10 +39,12 @@ settings (its bundle id's domain, container, group container, Application
 Support folder or preferences file; the app a domain's said to be). Only
 this Mac's lines count, and the shared file's with `--shared`. At a
 terminal, kit lists them and asks once whether to take them out too; each
-then goes as its own kind's remove takes it, before the cask, in the same
-commit. `--remove-lines` takes them out and `--keep-lines` keeps them,
-without asking. Without a terminal, a cask with such lines is refused
-before anything changes, naming them and both flags: ask the person which.
+then goes as its own kind's remove takes it, in the same commit: a login
+item before the cask, its failing keeping the app; the rest after, kept if
+the uninstall fails. `--remove-lines` takes them out and `--keep-lines`
+keeps them, without asking. Without a terminal, a cask with such lines is
+refused before anything changes, naming them and both flags: ask the person
+which.
 
 What's installed but not declared, or declared but not installed, is drift:
 `kit status` lists it, quiet for its first day, and `kit reconcile` settles

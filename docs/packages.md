@@ -98,9 +98,9 @@ has Homebrew take the app over: see [Troubleshooting](troubleshooting.md) if it 
 
 ## Good to know
 
-- **Removing an app asks what goes with it:** its files and, for a cask, declarations only
-  the app needs. `--zap`, `--keep`, `--remove-lines` and `--keep-lines`
-  answer first. Without a terminal, kit keeps the files and needs a lines flag.
+- **Removing an app asks first:** about its files and, for a cask, declarations only the app
+  needs. `--zap`, `--keep`, `--remove-lines` and `--keep-lines` answer without asking.
+  Without a terminal, kit keeps the files, and such declarations need a lines flag.
 - **Trying something out?** `--temp` installs without declaring, quiet for 7 days.
 - **Private taps need a token.** kit checks a tap's download as you add it. If it's private, the
   line waits on a secret: see [Secrets from 1Password](secrets.md).

@@ -49,21 +49,21 @@ func (a *app) runLine(ctx context.Context, r *run, d kind.Descriptor, l copiedLi
 	return a.uninstallLine(ctx, r, d, liner, ks, l)
 }
 
-// startLine starts the run of l: the steps taking tied out first, removing;
+// startLine starts the run of l: the steps taking first out, removing;
 // then its program's step, doing what its verb does; then a step for each
-// of its names, doing doing.
-func startLine(r *run, d kind.Descriptor, l copiedLine, tied []tiedLine, doing string) *changes {
+// of its names, doing doing; then those taking after out.
+func startLine(r *run, d kind.Descriptor, l copiedLine, first, after []tiedLine, doing string) *changes {
 	program := d.Help.Line.Program
-	steps := append(tiedSteps(tied), event.Step{Name: program, Title: cmp.Or(d.Tool, program)})
+	steps := append(tiedSteps(first), event.Step{Name: program, Title: cmp.Or(d.Tool, program)})
 	doings := map[string]string{program: lineWords(d, l).Doing}
-	for _, t := range tied {
+	for _, t := range slices.Concat(first, after) {
 		doings[t.id()] = "removing"
 	}
 	for _, name := range l.names {
 		steps = append(steps, event.Step{Name: name, Title: name})
 		doings[name] = doing
 	}
-	return startChangesOf(r, steps, doings)
+	return startChangesOf(r, append(steps, tiedSteps(after)...), doings)
 }
 
 // lineWords are what l does, in d's words: installing or uninstalling.
@@ -90,7 +90,7 @@ func ranLine(ctx context.Context, liner kind.Liner, line kind.CopiedLine, words 
 func (a *app) dryLine(ctx context.Context, r *run, d kind.Descriptor, liner kind.Liner, ks []kind.Kind, l copiedLine) error {
 	names := l.names
 	l.names = nil
-	c := startLine(r, d, l, nil, "")
+	c := startLine(r, d, l, nil, nil, "")
 	c.step(ctx, d.Help.Line.Program, func(ctx context.Context) check.Result {
 		env, err := dryEnv(ctx, r, ks, names)
 		if err != nil {
@@ -138,7 +138,7 @@ func (a *app) installLine(ctx context.Context, r *run, d kind.Descriptor, liner 
 	if err != nil {
 		return undone(ctx, undo, err)
 	}
-	c := startLine(r, d, l, nil, "declaring")
+	c := startLine(r, d, l, nil, nil, "declaring")
 	words := lineWords(d, l)
 	c.step(ctx, d.Help.Line.Program, func(ctx context.Context) check.Result {
 		install := func() check.Result {
@@ -445,12 +445,15 @@ func (a *app) uninstallLine(ctx context.Context, r *run, d kind.Descriptor, line
 	}
 	ctx, _, stop := a.holdAdmin(ctx, r, installed)
 	defer stop()
-	c := startLine(r, d, l, tied, "undeclaring")
-	for _, t := range tied {
-		c.step(ctx, t.id(), func(ctx context.Context) check.Result { return t.remove(ctx, r, c, l.shared) })
+	first, after := splitTied(tied)
+	c := startLine(r, d, l, first, after, "undeclaring")
+	// As kit cask remove does: login items first, a failure keeping the
+	// apps; the rest once each is gone.
+	for _, t := range first {
+		c.takeOut(ctx, r, t, l.shared)
 	}
 	words := lineWords(d, l)
-	ran := c.step(ctx, d.Help.Line.Program, func(ctx context.Context) check.Result {
+	ran := c.stepHeldBy(ctx, d.Help.Line.Program, tiedIDs(first), func(ctx context.Context) check.Result {
 		for _, name := range l.names {
 			// Deleted while the app's there, as kit cask remove --zap does.
 			if rm := plans[name]; zap.on && rm.lo != nil {
@@ -468,7 +471,15 @@ func (a *app) uninstallLine(ctx context.Context, r *run, d kind.Descriptor, line
 			return undeclareUninstalled(ctx, c, u, name, plans[name], l, words, p, zap)
 		})
 	}
-	c.sync(ctx, commitMessage(strings.Join(l.verb, " "), d.Name, c.whoWrote(l.names), r.machine, "")+tiedSaid(tied))
+	for _, t := range after {
+		c.takeOut(ctx, r, t, l.shared, t.of)
+	}
+	// Its tied lines written alone, the commit is of the line as given.
+	wrote := c.whoWrote(l.names)
+	if len(wrote) == 0 {
+		wrote = l.names
+	}
+	c.sync(ctx, commitMessage(strings.Join(l.verb, " "), d.Name, wrote, r.machine, "")+c.tiedSaid(tied))
 	return c.finish()
 }
 

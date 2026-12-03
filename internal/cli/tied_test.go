@@ -63,6 +63,26 @@ func takesOut(w *world) {
 	w.fake.On("claude", "mcp", "remove", "-s", "user", "example")
 }
 
+// deletedAt is where, among the commands w's kit ran, it deleted the
+// launcher's login item: -1 for nowhere.
+func deletedAt(w *world) int {
+	return slices.IndexFunc(w.fake.Commands(), func(c runner.Command) bool {
+		return slices.Equal(c.Args, []string{"-l", "JavaScript", "-e", login.DeleteScript, "Launcher"})
+	})
+}
+
+// takenOffInTurn checks the app's login item was taken off before the
+// app's uninstall, while it's there to say whose it is, and its MCP server
+// after, once the app had gone.
+func takenOffInTurn(t *testing.T, w *world) {
+	t.Helper()
+	calls := w.fake.Calls()
+	deleted, uninstalled, removed := deletedAt(w), slices.Index(calls, "brew uninstall --cask example-app"), slices.Index(calls, "claude mcp remove -s user example")
+	if deleted < 0 || uninstalled < deleted || removed < uninstalled {
+		t.Errorf("ran %q, want the login item taken off, then the app uninstalled, then the MCP server removed", calls)
+	}
+}
+
 // exampleLeft are exampleLines' sections once the tied lines are out.
 var exampleLeft = map[string]string{
 	"macos login items": "com.example.other\n",
@@ -179,16 +199,11 @@ func TestRemovingACaskAsksAboutItsLines(t *testing.T) {
 				t.Errorf("offered %q, want Keep them or Remove them, second", offered)
 			}
 			sections(t, w, tt.left)
-			calls := w.fake.Calls()
-			deleted := slices.IndexFunc(w.fake.Commands(), func(c runner.Command) bool {
-				return slices.Equal(c.Args, []string{"-l", "JavaScript", "-e", login.DeleteScript, "Launcher"})
-			})
-			uninstalled := slices.Index(calls, "brew uninstall --cask example-app")
-			switch {
-			case tt.answer == 0 && (deleted >= 0 || ran(w, "claude mcp remove -s user example")):
-				t.Errorf("ran %q, want the lines kept, as they are on the Mac too", calls)
-			case tt.answer == 1 && (deleted < 0 || deleted > uninstalled || !ran(w, "claude mcp remove -s user example")):
-				t.Errorf("ran %q, want the login item and the MCP server taken off, the login item before the app", calls)
+			if tt.answer == 0 && (deletedAt(w) >= 0 || ran(w, "claude mcp remove -s user example")) {
+				t.Errorf("ran %q, want the lines kept, as they are on the Mac too", w.fake.Calls())
+			}
+			if tt.answer == 1 {
+				takenOffInTurn(t, w)
 			}
 		})
 	}
@@ -276,10 +291,7 @@ func TestAnUninstallLineOfACaskTakesItsLines(t *testing.T) {
 		t.Fatalf("kit brew uninstall --remove-lines printed\n%s%s exit %d", out, errOut, code)
 	}
 	sections(t, w, exampleLeft)
-	calls := w.fake.Calls()
-	if i, j := slices.Index(calls, "claude mcp remove -s user example"), slices.Index(calls, "brew uninstall --cask example-app"); i < 0 || j < i {
-		t.Errorf("ran %q, want its lines taken off before the line runs", calls)
-	}
+	takenOffInTurn(t, w)
 
 	w = lineWorldTied(t)
 	w.terminal = true
@@ -324,5 +336,84 @@ func TestALinesLinesFlags(t *testing.T) {
 	}
 	if out, _, _ := w.run(t, "npm", "uninstall", "--help"); strings.Contains(out, "--remove-lines") {
 		t.Errorf("kit npm uninstall --help printed\n%s\nwant no --remove-lines", out)
+	}
+}
+
+// A removal that fails partway leaves the app and its lines together, by
+// kit cask remove and by a copied line alike: a login item that can't be
+// taken off holds the app's uninstall back, so neither changes; an
+// uninstall that fails, the login item gone first, holds back the lines
+// that go once the app has, so they stay on the Mac and declared. Only what
+// was taken out is named in the commit.
+func TestARemovalThatFailsKeepsTheAppAndItsLinesTogether(t *testing.T) {
+	const denied = "execution error: Not authorized to send Apple events to System Events. (-1743)"
+	keptLines := map[string]string{
+		"macos login items": "com.example.other\n",
+		"claude mcp":        exampleLines["claude mcp"],
+		"prefs keys":        exampleLines["prefs keys"],
+		"prefs files":       exampleLines["prefs files"],
+	}
+	for _, tt := range []struct {
+		name    string
+		line    []string
+		fails   string
+		message string
+		left    map[string]string
+	}{
+		{"the login item, kit cask remove", []string{"cask", "remove", "example-app", "--remove-lines"}, "login item", "", exampleLines},
+		{"the login item, a copied line", []string{"brew", "uninstall", "--cask", "--remove-lines", "example-app"}, "login item", "", exampleLines},
+		{"the uninstall, kit cask remove", []string{"cask", "remove", "example-app", "--remove-lines"}, "uninstall", "kit cask remove example-app (laptop), with login-item:com.example.app.launcher", keptLines},
+		{"the uninstall, a copied line", []string{"brew", "uninstall", "--cask", "--remove-lines", "example-app"}, "uninstall", "kit brew uninstall example-app (laptop), with login-item:com.example.app.launcher", keptLines},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			w := tiedWorld(t, false, exampleLines)
+			w.notAFormula("example-app")
+			w.fake.On("brew", "list", "--cask", "--full-name", "-1").Prints("ghostty\nexample-app\n")
+			takesOut(w)
+			w.fake.On("brew", "uninstall", "--cask", "example-app")
+			switch tt.fails {
+			case "login item":
+				w.fake.On("osascript", "-l", "JavaScript", "-e", login.DeleteScript, "Launcher").Exits(1).PrintsToStderr(denied)
+			case "uninstall":
+				w.fake.On("brew", "uninstall", "--cask", "example-app").Exits(1).PrintsToStderr("Error: example-app is in use")
+			}
+			if tt.message != "" {
+				w.expectSync(t, []string{"laptop/declarations"}, tt.message)
+			}
+			out, errOut, code := w.run(t, tt.line...)
+			if code != 1 {
+				t.Errorf("kit %s printed\n%s%s exit %d; want it to fail", strings.Join(tt.line, " "), out, errOut, code)
+			}
+			sections(t, w, tt.left)
+			if got := w.readSection(t, "laptop", "homebrew casks"); got != "example-app\n" {
+				t.Errorf("[homebrew casks] = %q, want the cask still declared", got)
+			}
+			if ran(w, "claude mcp remove -s user example") {
+				t.Errorf("ran %q, want the MCP server kept, as its app is", w.fake.Calls())
+			}
+			if tt.fails == "login item" && ran(w, "brew uninstall --cask example-app") {
+				t.Errorf("ran %q, want the app kept, as its login item is", w.fake.Calls())
+			}
+			if !strings.Contains(out, "held back: ") {
+				t.Errorf("kit %s printed\n%s\nwant what's held back to say so", strings.Join(tt.line, " "), out)
+			}
+		})
+	}
+}
+
+// A line declared for every Mac and for this one too is never offered, to
+// be refused once the person's said Remove: kit-config doesn't read so,
+// and removing is refused before anything's asked or uninstalled.
+func TestATiedLineInBothFilesIsNeverOffered(t *testing.T) {
+	for header, line := range map[string]string{"macos login items": "com.example.app\n", "prefs keys": "com.example.app Shown\n"} {
+		t.Run(header, func(t *testing.T) {
+			w := tiedWorld(t, false, map[string]string{header: line})
+			w.writeSection(t, "shared", header, line)
+			w.terminal = true
+			_, errOut, code := w.run(t, "cask", "remove", "example-app")
+			if code == 0 || !strings.Contains(errOut, "a thing goes in the shared declarations or a Mac's, not both") || len(w.asked) != 0 || ran(w, "brew uninstall --cask example-app") {
+				t.Errorf("kit cask remove printed %q, exit %d, asked %q, ran %q; want it refused before anything", errOut, code, w.asked, w.fake.Calls())
+			}
+		})
 	}
 }

@@ -931,10 +931,17 @@ offers to take them out too, in the same run and commit:
   lines is refused before anything's done, naming them and both flags. With none found, or
   `--keep-lines`, removing is as it was (`--keep-lines` looks for nothing).
 - **Taking them out.** Each is a step of its own (its kind and name, as reconcile's items),
-  before the casks': taken off the Mac as `kit <kind> remove` would (`removeOne`), a login item
-  while its app's still there (System Events tells a login item's bundle id from the app), and
-  undeclared; a kit prefs line is undeclared alone. The commit is the cask's, its message
-  naming them after it (`…, with login-item:<id>, prefs-keys:<id>`).
+  taken off the Mac as `kit <kind> remove` would (`removeOne`) and undeclared; a kit prefs line
+  is undeclared alone. No step leaves an app without its lines, or lines without their app:
+  - a line of a kind applied after the cask's (its descriptor's `After`, a login item's) goes
+    before the cask, while its app's still there (System Events tells a login item's bundle id
+    from the app), and one failing holds the cask's uninstall back (`changes.stepHeldBy`; the
+    engine's `HeldBy` is the pipeline's, and `changes` runs its steps itself);
+  - the rest go after the cask, each held back if its cask's step fails, as when its uninstall
+    does.
+  The commit is the cask's, its message naming those taken out after it (`…, with
+  login-item:<id>, prefs-keys:<id>`). A line declared for every Mac and this one too is never
+  offered: kit-config doesn't read so.
 - `--keep` and `--zap` are for the app's files, apart from this. A copied uninstall line of a
   cask (`kit brew uninstall --cask <name>`) is the same removal: its casks' tied lines are found,
   asked about and taken out first the same way, `--remove-lines` and `--keep-lines` kit's own
