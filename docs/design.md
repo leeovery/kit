@@ -119,7 +119,11 @@ those comments, as nothing written by hand goes without being asked.
   bar clock, Control Center, Stage Manager, Spaces, keyboard shortcuts) and every declared
   setting's domain: the first look takes their values; a setting changed since, not
   declared, not one macOS changes by itself (a list in kit: window frames, recent
-  items, timestamps, the Dock's apps, Apple's account's last locale), and, with kit prefs
+  items, timestamps, the Dock's apps, Apple's account's last locale), not one macOS keeps for
+  itself that the snapshot never declares (the never list for the Mac's macOS, the newest at or
+  below the version `sw_vers` gives: versions, places, histories, caches, upgrade and migration
+  markers, Finder's sidebar; with no version read, noise alone is left out), its value taken
+  quietly, so one the list leaves out no more shows only once it changes, and, with kit prefs
   on, not a key a `[prefs keys]` line keeps (kit prefs' own matching, `prefs.Lists.Keeps`:
   its value stays in the record, for when no line keeps it) is extra, and reconcile adopts it or puts it back as
   it was (a dict whose entries are declared is watched entry by entry). One removed since is

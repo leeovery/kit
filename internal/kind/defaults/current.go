@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/leeovery/kit/internal/config"
+	"github.com/leeovery/kit/internal/runner"
 )
 
 // never are the settings in the watched domains that macOS keeps for
@@ -61,6 +62,32 @@ func neverFor(version string) (map[string][]string, error) {
 		}
 	}
 	return never[at], nil
+}
+
+// MacOSVersion is the Mac's macOS's, as in 26.1.
+func MacOSVersion(ctx context.Context, run runner.Runner) (string, error) {
+	res, err := run.Run(ctx, runner.Command{Name: "sw_vers", Args: []string{"-productVersion"}})
+	if err != nil {
+		return "", fmt.Errorf("find macOS's version: %w", err)
+	}
+	return strings.TrimSpace(string(res.Stdout)), nil
+}
+
+// macOSOwn is the never list for the Mac's macOS (neverFor): none when its
+// version can't be read, so noise alone is left out, as before kit knew it.
+func (d *Defaults) macOSOwn(ctx context.Context) map[string][]string {
+	version, err := MacOSVersion(ctx, d.run)
+	if err != nil {
+		return nil
+	}
+	list, _ := neverFor(version)
+	return list
+}
+
+// isNeverSetting reports whether the watched setting name is one of list's.
+func isNeverSetting(list map[string][]string, name string) bool {
+	s, err := config.ParseSetting(name)
+	return err == nil && isNever(list, s.Domain, firstKey(s.Key))
 }
 
 // isNever reports whether key, in domain, is one of list's.

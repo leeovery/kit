@@ -12,12 +12,13 @@ func (w *world) exports(domain, body string) {
 	w.fake.On("defaults", "export", domain, "-").Prints("<?xml version=\"1.0\"?>\n<plist version=\"1.0\">\n<dict>" + body + "</dict>\n</plist>\n")
 }
 
-// macosWorld is laptopWorld with the Dock's size declared, every watched
-// domain empty but the Dock's.
+// macosWorld is laptopWorld on macOS 26 with the Dock's size declared,
+// every watched domain empty but the Dock's.
 func macosWorld(t *testing.T, dock string) *world {
 	t.Helper()
 	w := laptopWorld(t)
 	w.writeSection(t, "shared", "macos settings", "# Dock\ncom.apple.dock tilesize -int 60\n")
+	w.fake.On("sw_vers", "-productVersion").Prints("26.1\n")
 	for _, domain := range defaults.Watched {
 		w.exports(domain, "")
 	}

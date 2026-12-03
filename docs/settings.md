@@ -77,15 +77,14 @@ showing it. `--revert` puts the old value back.
 
 ## What macOS changes by itself is ignored
 
-macOS writes some values on its own. kit ignores them, so they never show up as
-drift:
+kit ignores values macOS writes by itself, so they never show as drift:
 
 - window sizes and positions, and the columns of a table;
 - recent files, folders and places;
-- timestamps and dates;
-- the apps in the Dock, and Finder's views of the Trash and the network.
+- timestamps, dates, versions and caches;
+- the apps in the Dock, and Finder's sidebar and views of the Trash and the network.
 
-git is different: every global setting that kit-config doesn't declare shows up.
+git is different: every global setting kit-config doesn't declare shows up.
 
 ## Good to know
 
