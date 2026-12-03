@@ -87,7 +87,7 @@ var noise = map[string][]string{
 	// live activities.
 	"com.apple.controlcenter": {"NSStatusItem VisibleCC AudioVideoModule", "LiveActivityState", "missionControlTooltipCount"},
 	// Which input source is in use, and the order they were used in.
-	"com.apple.HIToolbox": {"AppleCurrentKeyboardLayoutInputSourceID", "AppleInputSourceHistory", "AppleSelectedInputSources"},
+	"com.apple.HIToolbox": {"AppleCurrent*", "AppleSaved*", "AppleSelected*", "AppleInputSourceHistory"},
 	"/Library/Preferences/com.apple.SoftwareUpdate": {
 		"Last*", "*Date*", "*Dictionary", "*Count", "RecommendedUpdates", "DDMPersistedErrorKey",
 		"PostSuccessful*", "PrimaryLanguages", "SplatEnabled",
