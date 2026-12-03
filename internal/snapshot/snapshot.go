@@ -15,7 +15,6 @@ import (
 	"fmt"
 	"os"
 	"slices"
-	"strings"
 	"sync"
 	"time"
 
@@ -254,7 +253,7 @@ func (m Mac) undeclared(ctx context.Context, k kind.Kind, p *Part) {
 		return
 	}
 	if d, ok := k.(*defaults.Defaults); ok {
-		version, err := macOSVersion(ctx, m.Run)
+		version, err := defaults.MacOSVersion(ctx, m.Run)
 		if err != nil {
 			p.Err = err
 			return
@@ -322,15 +321,6 @@ func (m Mac) line(ctx context.Context, k kind.Kind, name string) madeLine {
 	}
 	unchecked, err := kind.HoldInstalled(ctx, k, m.Config, m.Name, &e)
 	return madeLine{entry: e, unchecked: unchecked, err: err}
-}
-
-// macOSVersion is the Mac's macOS's, as in 26.1.
-func macOSVersion(ctx context.Context, run runner.Runner) (string, error) {
-	res, err := run.Run(ctx, runner.Command{Name: "sw_vers", Args: []string{"-productVersion"}})
-	if err != nil {
-		return "", fmt.Errorf("find macOS's version: %w", err)
-	}
-	return strings.TrimSpace(string(res.Stdout)), nil
 }
 
 // featuresPart is the features that change the system that are on, and

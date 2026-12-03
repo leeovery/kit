@@ -38,7 +38,8 @@ Each Mac saves them nightly into its own folder on kit-config's prefs branch
 folder; each capture that changed anything is a commit, so restore can go back
 to a date. The first capture makes the branch. [prefs keys] keeps some keys
 of a domain alone, Apple's included, merged back on restore, then restarts
-the process it names; [prefs deny] leaves domains out; [prefs apps] says
+the process it names, as a [prefs files] line's --restart does once its file
+is back; [prefs deny] leaves domains out; [prefs apps] says
 whose a domain is when its name doesn't;
 [prefs machine-bound] are never copied to another Mac, or onto other
 hardware.`,
@@ -195,7 +196,7 @@ func (a *app) writeHistory(changes []prefs.Change) error {
 // prefs is apps' settings on this Mac, with kit-config's lists for it.
 func (a *app) prefs(r *run) (*prefs.Prefs, error) {
 	var lists prefs.Lists
-	for kind, into := range map[string]*[]string{config.PrefsFilesKind: &lists.Files, config.PrefsDenyKind: &lists.Deny, config.PrefsMachineBoundKind: &lists.MachineBound} {
+	for kind, into := range map[string]*[]string{config.PrefsDenyKind: &lists.Deny, config.PrefsMachineBoundKind: &lists.MachineBound} {
 		list, err := r.cfg.List(kind, r.machine)
 		if err != nil {
 			return nil, err
@@ -208,6 +209,17 @@ func (a *app) prefs(r *run) (*prefs.Prefs, error) {
 	}
 	for _, e := range apps.Entries {
 		lists.Apps = append(lists.Apps, [2]string{e.Name, e.Value})
+	}
+	files, err := r.cfg.List(config.PrefsFilesKind, r.machine)
+	if err != nil {
+		return nil, err
+	}
+	for _, e := range files.Entries {
+		f, err := prefs.ParseFile(e)
+		if err != nil {
+			return nil, err
+		}
+		lists.Files = append(lists.Files, f)
 	}
 	keys, err := r.cfg.List(config.PrefsKeysKind, r.machine)
 	if err != nil {

@@ -288,8 +288,9 @@ func (p *Prefs) saveLive(domain string, current map[string]any, saved string) er
 
 // Restore puts settings from the store back on the Mac: every stored domain
 // whose app is installed and closed (the rest wait, pending), then each
-// domain's kept keys merged into it, its process restarted (restoreKeys),
-// then the settings files that differ, each live copy saved first. A full
+// domain's kept keys merged into it (restoreKeys), then the settings files
+// that differ, each live copy saved first, then the process a line names
+// of each it changed restarted, once (restartAll). A full
 // restore switches capture on, what it couldn't restore held aside, so capture
 // leaves it be: kept till its app is installed; waiting for its app to
 // quit; its app for the person to open once; or, failed otherwise, for kit
@@ -366,7 +367,7 @@ func (p *Prefs) Restore(ctx context.Context, opts RestoreOptions) (RestoreReport
 	}
 	domainsDir, keyedDir, filesDir := filepath.Join(store, "domains"), filepath.Join(store, keysDir), filepath.Join(store, "files")
 	stored, storedKeyed := storedIn(domainsDir), storedIn(keyedDir)
-	if len(stored)+len(storedKeyed) == 0 {
+	if len(stored)+len(storedKeyed)+len(storedFiles(filesDir)) == 0 {
 		return report, fmt.Errorf("no settings stored for %s", report.From)
 	}
 	saved := filepath.Join(p.State, backupsDir, p.Now().Format("2006-01-02-150405"))
@@ -425,11 +426,13 @@ func (p *Prefs) Restore(ctx context.Context, opts RestoreOptions) (RestoreReport
 	if opts.Pending {
 		how.held = before.keyed
 	}
-	p.restoreKeys(ctx, &report, keyed, how)
+	processes := map[string]bool{}
+	p.restoreKeys(ctx, &report, keyed, how, processes)
 
 	if full || len(files) > 0 {
-		report.Files, report.FilesFailed = p.restoreFiles(filesDir, bound, files, saved, opts.DryRun)
+		report.Files, report.FilesFailed = p.restoreFiles(filesDir, bound, files, saved, opts.DryRun, processes)
 	}
+	p.restartAll(ctx, processes)
 	report.Saved = savedIfAny(saved)
 	if opts.DryRun || opts.At != "" {
 		return report, nil
@@ -695,9 +698,10 @@ func (p *Prefs) machineBound(ctx context.Context, from, store string) ([]string,
 
 // restoreFiles puts back the stored settings files that differ from the
 // live ones, saving each live one first, those bound to one Mac left out,
-// and, given only, just those, by their paths from ~ (or /): how many it
-// put back, and those that failed, each with why.
-func (p *Prefs) restoreFiles(files string, bound []string, only map[string]bool, saved string, dryRun bool) (int, map[string]string) {
+// and, given only, just those, by their paths from ~ (or /), noting in
+// restart the process the line of each it put back names: how many it put
+// back, and those that failed, each with why.
+func (p *Prefs) restoreFiles(files string, bound []string, only map[string]bool, saved string, dryRun bool, restart map[string]bool) (int, map[string]string) {
 	var expanded []string
 	for _, b := range bound {
 		expanded = append(expanded, p.expand(b))
@@ -715,6 +719,9 @@ func (p *Prefs) restoreFiles(files string, bound []string, only map[string]bool,
 			failed[name] = err.Error()
 		case back:
 			n++
+			if !dryRun {
+				p.restartFor(target, restart)
+			}
 		}
 	}
 	return n, failed

@@ -206,7 +206,7 @@ var (
 		{header: "paths", kind: PathsKind, form: Paths, raises: true},
 	}
 	ownTrailing = []sectionDef{
-		{header: "prefs files", kind: PrefsFilesKind, form: Paths},
+		{header: "prefs files", kind: PrefsFilesKind, form: PathOptions},
 		{header: "prefs keys", kind: PrefsKeysKind, form: Options},
 		{header: "prefs deny", kind: PrefsDenyKind, form: Paths},
 		{header: "prefs apps", kind: PrefsAppsKind, form: Settings},

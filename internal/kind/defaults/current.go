@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"github.com/leeovery/kit/internal/config"
+	"github.com/leeovery/kit/internal/plist"
+	"github.com/leeovery/kit/internal/runner"
 )
 
 // never are the settings in the watched domains that macOS keeps for
@@ -61,6 +63,39 @@ func neverFor(version string) (map[string][]string, error) {
 		}
 	}
 	return never[at], nil
+}
+
+// MacOSVersion is the Mac's macOS's, as in 26.1.
+func MacOSVersion(ctx context.Context, run runner.Runner) (string, error) {
+	res, err := run.Run(ctx, runner.Command{Name: "sw_vers", Args: []string{"-productVersion"}})
+	if err != nil {
+		return "", fmt.Errorf("find macOS's version: %w", err)
+	}
+	return strings.TrimSpace(string(res.Stdout)), nil
+}
+
+// neverList is the never list for the Mac's macOS (neverFor): none when
+// its version can't be read.
+func (d *Defaults) neverList(ctx context.Context) map[string][]string {
+	version, err := MacOSVersion(ctx, d.run)
+	if err != nil {
+		return nil
+	}
+	list, _ := neverFor(version)
+	return list
+}
+
+// macOSOwn reports whether a watched setting, by its name and its value as
+// XML, is macOS's own as a snapshot judges it: list, the never list, says
+// so, or its value holds a date.
+func macOSOwn(list map[string][]string) func(name, value string) bool {
+	return func(name, value string) bool {
+		if s, err := config.ParseSetting(name); err == nil && isNever(list, s.Domain, firstKey(s.Key)) {
+			return true
+		}
+		v, err := plist.ReadValue(value)
+		return err == nil && holdsDate(v)
+	}
 }
 
 // isNever reports whether key, in domain, is one of list's.

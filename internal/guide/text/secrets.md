@@ -87,18 +87,22 @@ reference in full:
   alone. `kit brew add` and `kit cask add` put a package from a private
   repository there by themselves.
 - git's settings are applied after the secrets, which they can sign with.
-- `GH_TOKEN`, a variable declared for the Mac, is given to kit's gh
-  commands: every command kit runs whose command is gh itself. That's
-  listing, installing and removing GitHub CLI extensions; proving kit-config
-  and apps' settings private before a push; and the lines of the person's
-  own checks and jobs whose command is gh. A script, or `sh -c` around gh,
-  doesn't get it. It wins over gh's own sign-in for them, so they need none,
-  the hourly run included. gh auth's own commands never get it. The token
-  must be able to read kit-config's repository: without that, the privacy
-  check and every push fail with "Could not resolve to a Repository". git
-  over https still signs in through gh's own sign-in (its credential
-  helper, which git starts itself); an SSH remote needs none. Until the
-  token has synced, gh signs in its own way.
+- `GH_TOKEN`, a variable declared for the Mac, is given to kit's gh and
+  git commands: every command kit runs whose command is gh or git itself.
+  That's listing, installing and removing GitHub CLI extensions; proving
+  kit-config and apps' settings private before a push; syncing kit-config;
+  and the lines of the person's own checks and jobs whose command is gh or
+  git. A script, or `sh -c` around either, doesn't get it. It wins over
+  gh's own sign-in for them, so they need none, the hourly run included.
+  gh auth's own commands never get it. The token must be able to read
+  kit-config's repository: without that, the privacy check and every push
+  fail with "Could not resolve to a Repository". git over https signs in
+  through gh's credential helper, which git starts itself, so that gets the
+  token too, and pushes with it: for an https remote the token needs write
+  access to kit-config's repository (Contents: read and write), or every
+  push fails with a 403. An SSH remote needs no sign-in from gh, so read
+  access is enough. Until the token has synced, gh and
+  git sign in their own way.
 
 Nothing else gets a secret: a step's environment is kit's, not the shell's,
 so a token your shell has is not there unless it's declared and named.

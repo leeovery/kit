@@ -33,10 +33,11 @@ func tokens(env []string) []string {
 	return values
 }
 
-// Only a gh command is given the token, by its name or its path, and only
-// when there's one to give; gh auth's, which look after gh's own sign-in,
-// and every other program's run as they were.
-func TestAuthedGivesGHAloneItsToken(t *testing.T) {
+// Only a gh command, or a git command, whose credential helper is gh's, is
+// given the token, by its name or its path, and only when there's one to
+// give; gh auth's, which look after gh's own sign-in, and every other
+// program's run as they were.
+func TestAuthedGivesGHAndGitTheToken(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
 		token gh.Token
@@ -47,9 +48,13 @@ func TestAuthedGivesGHAloneItsToken(t *testing.T) {
 		{"gh, by its path", has(token), runner.Command{Name: "/opt/homebrew/bin/gh", Args: []string{"extension", "list"}}, []string{token}},
 		{"gh auth", has(token), runner.Command{Name: "gh", Args: []string{"auth", "status", "--hostname", "github.com"}}, nil},
 		{"gh auth's token", has(token), runner.Command{Name: "gh", Args: []string{"auth", "token"}, Secret: true}, nil},
-		{"another program", has(token), runner.Command{Name: "git", Args: []string{"push"}}, nil},
+		{"git, by its name", has(token), runner.Command{Name: "git", Args: []string{"push"}}, []string{token}},
+		{"git, by its path", has(token), runner.Command{Name: "/usr/bin/git", Args: []string{"fetch"}}, []string{token}},
+		{"another program", has(token), runner.Command{Name: "ssh", Args: []string{"-T", "git@github.com"}}, nil},
 		{"a program named like gh", has(token), runner.Command{Name: "ghostty"}, nil},
+		{"a program named like git", has(token), runner.Command{Name: "gitk"}, nil},
 		{"gh, with no token to give", none, runner.Command{Name: "gh", Args: []string{"extension", "list"}}, nil},
+		{"git, with no token to give", none, runner.Command{Name: "git", Args: []string{"push"}}, nil},
 		{"gh, with an empty token", has(""), runner.Command{Name: "gh", Args: []string{"extension", "list"}}, nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -92,27 +97,31 @@ func TestAuthedReadsTheTokenAsEachCommandStarts(t *testing.T) {
 }
 
 // The token is a secret of the command's context, for what reports it to
-// hide; and, with runner.Hidden beneath, as kit runs gh, it's hidden in all
-// the command gives back: each line it prints as it runs, its output, and
-// its errors.
+// hide; and, with runner.Hidden beneath, as kit runs gh and git, it's
+// hidden in all the command gives back: each line it prints as it runs,
+// its output, and its errors.
 func TestAuthedKeepsTheTokenSecret(t *testing.T) {
-	fake := runnertest.New(t)
-	fake.On("gh", "api", "user").Prints("hello " + token + "\n").PrintsToStderr("as " + token + "\n")
-	var secrets, lines []string
-	observed := runner.Observed(fake, func(ctx context.Context, _ runner.Report) { secrets = runner.SecretValues(ctx) }, time.Now)
-	cmd := runner.Command{Name: "gh", Args: []string{"api", "user"}, Lines: func(line string) { lines = append(lines, line) }}
-	res, err := gh.Authed(runner.Hidden(observed), has(token)).Run(t.Context(), cmd)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !slices.Equal(secrets, []string{token}) {
-		t.Errorf("the command's secrets are %q, want the token", secrets)
-	}
-	if want := []string{"hello [redacted]", "as [redacted]"}; !slices.Equal(lines, want) {
-		t.Errorf("its lines were %q, want %q", lines, want)
-	}
-	if string(res.Stdout) != "hello [redacted]\n" || string(res.Stderr) != "as [redacted]\n" {
-		t.Errorf("it printed %q, %q; want the token hidden", res.Stdout, res.Stderr)
+	for _, cmd := range []runner.Command{{Name: "gh", Args: []string{"api", "user"}}, {Name: "git", Args: []string{"push"}}} {
+		t.Run(cmd.Name, func(t *testing.T) {
+			fake := runnertest.New(t)
+			fake.On(cmd.Name, cmd.Args...).Prints("hello " + token + "\n").PrintsToStderr("as " + token + "\n")
+			var secrets, lines []string
+			observed := runner.Observed(fake, func(ctx context.Context, _ runner.Report) { secrets = runner.SecretValues(ctx) }, time.Now)
+			cmd.Lines = func(line string) { lines = append(lines, line) }
+			res, err := gh.Authed(runner.Hidden(observed), has(token)).Run(t.Context(), cmd)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !slices.Equal(secrets, []string{token}) {
+				t.Errorf("the command's secrets are %q, want the token", secrets)
+			}
+			if want := []string{"hello [redacted]", "as [redacted]"}; !slices.Equal(lines, want) {
+				t.Errorf("its lines were %q, want %q", lines, want)
+			}
+			if string(res.Stdout) != "hello [redacted]\n" || string(res.Stderr) != "as [redacted]\n" {
+				t.Errorf("it printed %q, %q; want the token hidden", res.Stdout, res.Stderr)
+			}
+		})
 	}
 }
 

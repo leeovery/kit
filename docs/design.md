@@ -119,7 +119,12 @@ those comments, as nothing written by hand goes without being asked.
   bar clock, Control Center, Stage Manager, Spaces, keyboard shortcuts) and every declared
   setting's domain: the first look takes their values; a setting changed since, not
   declared, not one macOS changes by itself (a list in kit: window frames, recent
-  items, timestamps, the Dock's apps, Apple's account's last locale), and, with kit prefs
+  items, timestamps, the Dock's apps, Apple's account's last locale), not one macOS keeps for
+  itself that the snapshot never declares (one whose value holds a date, or one the never list
+  for the Mac's macOS says, the newest at or below the version `sw_vers` gives: versions, places,
+  histories, caches, upgrade and migration markers, the sections and order of Finder's sidebar,
+  never whether it shows; with no version read, no list), its value taken quietly, so one left
+  out no more shows only once it changes, and, with kit prefs
   on, not a key a `[prefs keys]` line keeps (kit prefs' own matching, `prefs.Lists.Keeps`:
   its value stays in the record, for when no line keeps it) is extra, and reconcile adopts it or puts it back as
   it was (a dict whose entries are declared is watched entry by entry). One removed since is
@@ -1018,19 +1023,24 @@ is kept, for `errors.Is`. `event.Command`, and a kind's install and a copied lin
 the secrets of their context in an error the same way before saying it, for the reports and reasons
 made from errors joined above the layer.
 
-Every command kit runs whose command is gh itself (this check, the GitHub extensions' kind, kit
-prefs' proof before a push, the lines of the person's own checks and jobs, the boot's and kit
-setup's; not a script, or `sh -c`, that runs gh) goes through `gh.Authed`, outermost in each run's
-runner. It gives a gh command `GH_TOKEN` when kit-config declares that variable as a secret for the
-Mac, shared or its own: its value as `~/.secrets.zsh` holds it, read by the secret kind's own reader
-as each gh command starts, so one synced earlier in the run counts, set as a secret of the command's
-context for the layer beneath to hide. The token must be able to read kit-config's repository, or
-the check and every push fail with "Could not resolve to a Repository". It wins over gh's own
-sign-in, so `gh auth`'s commands, which the boot and kit setup use to look after that sign-in, never
-get it. Not declared, or not synced yet, gh runs as before; a config, secrets section or line that
-won't read is the same, the step's log told why, once a run. No other program gets it: git over
-https signs in through `gh auth git-credential`, which git starts itself, so an https kit-config
-remote still needs gh's own sign-in, while an SSH remote needs none.
+Every command kit runs whose command is gh or git itself (this check, the GitHub extensions' kind,
+kit prefs' proof before a push, kit-config's sync, the lines of the person's own checks and jobs,
+the boot's and kit setup's; not a script, or `sh -c`, that runs either) goes through `gh.Authed`,
+outermost in each run's runner. It gives a gh or git command `GH_TOKEN` when kit-config declares
+that variable as a secret for the Mac, shared or its own: its value as `~/.secrets.zsh` holds it,
+read by the secret kind's own reader as each command starts, so one synced earlier in the run
+counts, set as a secret of the command's context for the layer beneath to hide. The token must be
+able to read kit-config's repository, or the check and every push fail with "Could not resolve to
+a Repository". It wins over gh's own sign-in, so `gh auth`'s commands, which the boot and kit
+setup use to look after that sign-in, never get it. Not declared, or not synced yet, gh and git
+run as before; a config, secrets section or line that
+won't read is the same, the step's log told why, once a run. git gets it because git over https
+signs in through `gh auth git-credential`, which git starts itself, with git's environment: so an
+https kit-config remote needs no sign-in of gh's own either, and the token pushes it, so needs write
+access to kit-config's repository (Contents: read and write; one that only reads fails each push
+with a 403), while an SSH remote needs none, read access enough for gh's checks. As for
+gh, the layer beneath hides it in all git gives back, and no log holds a command's environment. No
+other program gets it.
 
 Every command takes `--plain` (plain lines, as without a terminal) and `--verbose` (commands'
 output kept whole in the run's log), and every one but `kit agent`, whose text is what agents
@@ -1671,7 +1681,8 @@ Every preferences domain that isn't Apple's or the system's (no dot in its name,
 and `import` (cfprefsd's view; a plist copied behind its back half-sticks), and the settings files
 `[prefs files]` names (folders taken whole, dot-files and all but Finder's `.DS_Store`; globs
 matching each part as rsync's wildmatch does, as a data restore reads them: a wildcard matches a
-hidden name too). Each Mac saves into its own folder of one git branch, kit-config's `prefs`, in
+hidden name too; a line's path, then `--restart` a process, as `[prefs keys]` takes it, restarted
+once a restore puts back a file the line names, as a folder's or a glob's file). Each Mac saves into its own folder of one git branch, kit-config's `prefs`, in
 prefsync's format byte for byte: `<mac>/domains/<domain>.plist`, sorted XML as Python's plistlib
 writes it, the keys that change by themselves stripped (window frames, list views, file dialogs,
 Sparkle's check times); `<mac>/files/` mirroring each file's path under the home folder (`_root/`
@@ -1789,7 +1800,8 @@ refused clone uninstalls it all the same, deleting none of its saved settings an
   them, and saves no domain declared so whole. Restore (full, named or `--pending`) merges
   them into the domain as exported (the whole domain imported back, its other keys as they
   were, so it holds whether import merges or replaces), saving the live copy first, then
-  `killall`s the process once, when anything changed. An array's item holding a file's URL
+  `killall`s the process when anything changed: once a restore, after its settings files are
+  back too, a process `[prefs files]` lines name as well restarted once in all. An array's item holding a file's URL
   (`_CFURLString`) whose file isn't on this Mac, as a Dock tile of an app not installed, is
   left out, and the domain held, "waiting for apps to put its items back": the record keeps
   each item left out (its key, its place in the stored array, its file, the item as XML) and a

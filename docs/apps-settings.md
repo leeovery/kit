@@ -34,22 +34,21 @@ commands for you. See [Your first kit-config](first-config.md).
 
 ## Your Dock's apps, on the next Mac
 
-This section, in a declarations file, keeps the apps in your Dock:
+This section keeps the apps in your Dock:
 
 ```
 [prefs keys]
 com.apple.dock persistent-apps --restart Dock
 ```
 
-A line names a domain, the keys to keep, then a process to restart. An app not installed
-yet is left out until it is, so the Dock shows no question marks. See
-[Configuration](configuration.md) for how the restore merges them.
+A line names a domain, the keys to keep, then a process to restart. A `[prefs files]` line
+takes `--restart` too. An app not installed is left out until it is, so the Dock shows no
+question marks. See [Configuration](configuration.md) for how the restore merges them.
 
 ## Where they're kept
 
 Your settings go on a branch of kit-config named `prefs`, a folder for each Mac. The first save
-makes the branch, so there's nothing to set up. kit keeps its own clone of the branch in
-`~/.local/share/kit/prefs`.
+makes the branch, so there's nothing to set up. kit clones the branch into `~/.local/share/kit/prefs`.
 
 kit pushes the branch only if it can prove kit-config is private on GitHub. On a new
 kit-config, it also waits for the first push of kit-config itself. Until then, the saves stay on

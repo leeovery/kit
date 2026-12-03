@@ -526,16 +526,16 @@ func TestAMacCantBeCalledShared(t *testing.T) {
 	}
 }
 
-// kit prefs's lists: paths and patterns a line, spaces and all; a domain
-// then its keys and options; and a domain's pattern then its app's bundle
-// id.
+// kit prefs's lists: paths and patterns a line, spaces and all, a settings
+// file's options after its path; a domain then its keys and options; and a
+// domain's pattern then its app's bundle id.
 func TestListPrefsSections(t *testing.T) {
 	cfg := loadRepo(t, map[string]string{
-		"shared/declarations": "[prefs files]\n# An app's settings\n~/Library/Application Support/Some App/settings.json   # its settings\n~/Library/Application Support/Tool/*20[0-9][0-9].[0-9]/options\n\n[prefs keys]\ncom.apple.dock persistent-apps persistent-others --restart Dock   # the Dock's apps\n\n[prefs deny]\nnet.example.Chatty*\n\n[prefs apps]\ncom.example.helper com.example.app   # its helper\njetbrains.ps.* com.jetbrains.PhpStorm\n\n[prefs machine-bound]\nio.example.*\n~/.config/tool/local.json\n",
+		"shared/declarations": "[prefs files]\n# An app's settings\n~/Library/Application Support/Some App/settings.json   # its settings\n~/Library/Application Support/Tool/*20[0-9][0-9].[0-9]/options\n~/Library/Application Support/Some App/sidebar.sfl4 --restart Finder   # its sidebar\n\n[prefs keys]\ncom.apple.dock persistent-apps persistent-others --restart Dock   # the Dock's apps\n\n[prefs deny]\nnet.example.Chatty*\n\n[prefs apps]\ncom.example.helper com.example.app   # its helper\njetbrains.ps.* com.jetbrains.PhpStorm\n\n[prefs machine-bound]\nio.example.*\n~/.config/tool/local.json\n",
 		"laptop/declarations": "[prefs deny]\norg.example.Other\n",
 	})
 	for kind, want := range map[string][]string{
-		config.PrefsFilesKind:        {"~/Library/Application Support/Some App/settings.json", "~/Library/Application Support/Tool/*20[0-9][0-9].[0-9]/options"},
+		config.PrefsFilesKind:        {"~/Library/Application Support/Some App/settings.json", "~/Library/Application Support/Tool/*20[0-9][0-9].[0-9]/options", "~/Library/Application Support/Some App/sidebar.sfl4"},
 		config.PrefsKeysKind:         {"com.apple.dock"},
 		config.PrefsDenyKind:         {"net.example.Chatty*", "org.example.Other"},
 		config.PrefsAppsKind:         {"com.example.helper", "jetbrains.ps.*"},
@@ -553,6 +553,10 @@ func TestListPrefsSections(t *testing.T) {
 	keys, _ := cfg.List(config.PrefsKeysKind, "laptop")
 	if e := keys.Entries[0]; e.Value != "persistent-apps persistent-others --restart Dock" || e.Note != "the Dock's apps" {
 		t.Errorf("[prefs keys] entry = %+v", e)
+	}
+	files, _ := cfg.List(config.PrefsFilesKind, "laptop")
+	if e := files.Entries[2]; e.Value != "--restart Finder" || e.Note != "its sidebar" {
+		t.Errorf("[prefs files] entry = %+v", e)
 	}
 }
 

@@ -1,7 +1,8 @@
 // Package gh is what kit knows of GitHub's CLI as every command of it kit
 // runs shares: the variable gh reads its token from, and the runner that
-// gives each gh command the token kit-config keeps for it, so gh needs no
-// sign-in of its own.
+// gives each gh command, and each git command, whose credential helper
+// may be gh's, the token kit-config keeps for it, so gh needs no sign-in of
+// its own.
 package gh
 
 import (
@@ -13,6 +14,10 @@ import (
 
 // Program is GitHub's CLI.
 const Program = "gh"
+
+// git is the program whose credential helper, for GitHub, is gh's (gh auth
+// git-credential), started with git's own environment.
+const git = "git"
 
 // TokenVariable is the variable gh reads a token from, over any sign-in of
 // its own.
@@ -28,10 +33,11 @@ type Token func(ctx context.Context) (value string, ok bool)
 
 // Authed returns r with each gh command run with token's value in
 // TokenVariable, set as a secret (runner.WithSecretEnv), for a runner
-// beneath it (runner.Hidden) to hide in all the command gives back. gh
-// auth's commands, which look after gh's own sign-in, run without it, as
-// the token would win over that sign-in; so does every other program, and
-// gh when token has none.
+// beneath it (runner.Hidden) to hide in all the command gives back; and
+// each git command, so gh, as git's credential helper, signs git in with
+// it. gh auth's commands, which look after gh's own sign-in, run without
+// it, as the token would win over that sign-in; so does every other
+// program, and gh and git when token has none.
 func Authed(r runner.Runner, token Token) runner.Runner {
 	return authed{runner: r, token: token}
 }
@@ -42,9 +48,9 @@ type authed struct {
 }
 
 // given is ctx with token's value set for cmd, when cmd is gh's, other than
-// gh auth's, and token has one; the value, or "".
+// gh auth's, or git's, and token has one; the value, or "".
 func (a authed) given(ctx context.Context, cmd runner.Command) (context.Context, string) {
-	if filepath.Base(cmd.Name) != Program || len(cmd.Args) > 0 && cmd.Args[0] == "auth" {
+	if !takesToken(cmd) {
 		return ctx, ""
 	}
 	value, ok := a.token(ctx)
@@ -52,6 +58,18 @@ func (a authed) given(ctx context.Context, cmd runner.Command) (context.Context,
 		return ctx, ""
 	}
 	return runner.WithSecretEnv(ctx, TokenVariable+"="+value), value
+}
+
+// takesToken reports whether cmd is given the token: a gh command but gh
+// auth's, or a git command.
+func takesToken(cmd runner.Command) bool {
+	switch filepath.Base(cmd.Name) {
+	case Program:
+		return len(cmd.Args) == 0 || cmd.Args[0] != "auth"
+	case git:
+		return true
+	}
+	return false
 }
 
 func (a authed) Find(name string) (string, error) { return runner.Find(a.runner, name) }

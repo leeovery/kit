@@ -29,7 +29,13 @@ func newMac(t *testing.T) *mac {
 	for _, domain := range defaults.Watched {
 		m.set(domain, "")
 	}
+	m.macOS("26.1")
 	return m
+}
+
+// macOS scripts sw_vers giving version as the Mac's macOS's.
+func (m *mac) macOS(version string) {
+	m.fake.On("sw_vers", "-productVersion").Prints(version + "\n")
 }
 
 // set scripts defaults export for id (currentHost: first for one of this
@@ -321,6 +327,167 @@ func TestADeclaredSettingThatsNoiseIsComparedAsDeclared(t *testing.T) {
 	}
 	if got := m.items(m.declare()); len(got) != 0 {
 		t.Errorf("undeclared, items = %q; want none, as noise", got)
+	}
+}
+
+// Every setting a Mac on macOS 26 had in the watched domains, and their
+// currentHost copies, set after kit took their values: what's macOS's own,
+// as the snapshot judges it, or noise, never shows, the person's choices
+// beside it do. kit reads a currentHost copy only once a setting in it is
+// declared, so one is, in each, as the Mac has it.
+func TestMacOSsOwnStateIsntAnExtra(t *testing.T) {
+	data, err := os.ReadFile("testdata/macos-26.tsv")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const declared = "<key>Declared</key><true/>"
+	bodies := map[string]string{}
+	var pairs, want []string
+	for line := range strings.Lines(string(data)) {
+		if strings.HasPrefix(line, "#") {
+			continue
+		}
+		fields := strings.Split(strings.TrimSuffix(line, "\n"), "\t")
+		domain := fields[2]
+		if _, seen := bodies[domain]; !seen && strings.HasPrefix(domain, "currentHost:") {
+			bodies[domain] = declared
+			pairs = append(pairs, domain+":Declared", "-bool true")
+		}
+		bodies[domain] += "<key>" + fields[3] + "</key>" + placeholders[fields[1]]
+		if fields[0] == "kept" {
+			want = append(want, domain+":"+fields[3]+" extra")
+		}
+	}
+	m := newMac(t)
+	list := m.declare(pairs...)
+	for domain := range bodies {
+		if strings.HasPrefix(domain, "currentHost:") {
+			m.set(domain, declared)
+		}
+	}
+	m.items(list)
+	for domain, body := range bodies {
+		m.set(domain, body)
+	}
+	slices.Sort(want)
+	if got := m.items(list); !slices.Equal(got, want) {
+		for _, item := range got {
+			if !slices.Contains(want, item) {
+				t.Errorf("shown %s, which is macOS's own", item)
+			}
+		}
+		for _, item := range want {
+			if !slices.Contains(got, item) {
+				t.Errorf("left out %s, the person's choice", item)
+			}
+		}
+	}
+	if !slices.ContainsFunc(want, func(item string) bool { return strings.HasPrefix(item, "currentHost:") }) {
+		t.Error("no currentHost choice replayed")
+	}
+}
+
+// A setting both declared and macOS's own is compared as declared: the
+// never list only keeps what isn't declared from showing.
+func TestADeclaredSettingThatsMacOSsOwnIsComparedAsDeclared(t *testing.T) {
+	m := newMac(t)
+	list := m.declare("com.apple.finder:FXPreferredSearchViewStyleVersion", "-string a")
+	m.set("com.apple.finder", "<key>FXPreferredSearchViewStyleVersion</key><string>a</string>")
+	if got := m.items(list); len(got) != 0 {
+		t.Fatalf("items = %q; want none, as declared", got)
+	}
+	m.set("com.apple.finder", "<key>FXPreferredSearchViewStyleVersion</key><string>b</string>")
+	if got, want := m.items(list), []string{`com.apple.finder:FXPreferredSearchViewStyleVersion diverged set to "b"`}; !slices.Equal(got, want) {
+		t.Errorf("items = %q, want %q", got, want)
+	}
+	if got := m.items(m.declare()); len(got) != 0 {
+		t.Errorf("undeclared, items = %q; want none, as macOS's own", got)
+	}
+}
+
+// What status leaves out is the list of the newest macOS at or below the
+// Mac's: a new macOS carries the last list forward, and one older than
+// every list takes the oldest.
+func TestStatusLeavesOutTheNewestListAtOrBelowTheMacsMacOS(t *testing.T) {
+	defer defaults.SetNever(map[int]map[string][]string{
+		15: {"*": {"OldState"}},
+		26: {"com.apple.dock": {"NewState"}},
+	})()
+	for _, tt := range []struct{ version, shown string }{
+		{"26.1", "OldState"},
+		{"27.0", "OldState"},
+		{"15.7.2", "NewState"},
+		{"14.6", "NewState"},
+	} {
+		m := newMac(t)
+		m.macOS(tt.version)
+		list := m.declare()
+		m.items(list)
+		m.set("com.apple.dock", "<key>OldState</key><true/><key>NewState</key><true/>")
+		if got, want := m.items(list), []string{"com.apple.dock:" + tt.shown + " extra"}; !slices.Equal(got, want) {
+			t.Errorf("macOS %s: items = %q, want %q", tt.version, got, want)
+		}
+	}
+}
+
+// Without the Mac's macOS version, status leaves out no never list; what it
+// left out as macOS's own before had its value taken quietly, so it shows
+// only once it changes.
+func TestWithoutMacOSsVersionTheNeverListIsntLeftOut(t *testing.T) {
+	m := newMac(t)
+	list := m.declare()
+	m.items(list)
+	for _, v := range []string{"a", "b"} {
+		m.set("com.apple.finder", "<key>FXPreferredSearchViewStyleVersion</key><string>"+v+"</string>")
+		if got := m.items(list); len(got) != 0 {
+			t.Fatalf("set to %s, items = %q; want none, as macOS's own", v, got)
+		}
+	}
+	m.fake.On("sw_vers", "-productVersion").Exits(1)
+	if got := m.items(list); len(got) != 0 {
+		t.Errorf("without the version, items = %q; want none, its value taken before", got)
+	}
+	m.set("com.apple.finder", "<key>FXPreferredSearchViewStyleVersion</key><string>c</string><key>SidebarZoneOrder1</key><array/><key>FXRecentFolders</key><array/>")
+	want := []string{"com.apple.finder:FXPreferredSearchViewStyleVersion extra", "com.apple.finder:SidebarZoneOrder1 extra"}
+	if got := m.items(list); !slices.Equal(got, want) {
+		t.Errorf("without the version, items = %q, want %q (noise left out alone)", got, want)
+	}
+}
+
+// A setting whose value holds a date, as a snapshot never declares, never
+// shows while it does, with or without the Mac's macOS version, its value
+// taken quietly: once it holds none, it shows as changed. Declared, it's
+// compared as declared.
+func TestASettingHoldingADateIsntAnExtra(t *testing.T) {
+	at := func(day string) string {
+		return "<key>Shown</key><dict><key>at</key><date>2026-01-" + day + "T00:00:00Z</date></dict>"
+	}
+	m := newMac(t)
+	list := m.declare()
+	m.items(list)
+	m.set("com.apple.dock", at("01"))
+	if got := m.items(list); len(got) != 0 {
+		t.Fatalf("items = %q; want none, its value holding a date", got)
+	}
+	m.fake.On("sw_vers", "-productVersion").Exits(1)
+	m.set("com.apple.dock", at("02"))
+	if got := m.items(list); len(got) != 0 {
+		t.Fatalf("without the version, items = %q; want none, its value holding a date", got)
+	}
+	m.set("com.apple.dock", "<key>Shown</key><string>never</string>")
+	if got, want := m.items(list), []string{"com.apple.dock:Shown extra"}; !slices.Equal(got, want) {
+		t.Errorf("holding no date, items = %q, want %q", got, want)
+	}
+
+	m = newMac(t)
+	list = m.declare("com.apple.dock:Shown", `"<dict><key>at</key><date>2026-01-01T00:00:00Z</date></dict>"`)
+	m.set("com.apple.dock", at("01"))
+	if got := m.items(list); len(got) != 0 {
+		t.Fatalf("declared, items = %q; want none, as declared", got)
+	}
+	m.set("com.apple.dock", at("02"))
+	if got := m.items(list); len(got) != 1 || !strings.HasPrefix(got[0], "com.apple.dock:Shown diverged") {
+		t.Errorf("declared, items = %q; want it diverged", got)
 	}
 }
 

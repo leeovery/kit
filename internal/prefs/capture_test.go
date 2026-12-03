@@ -179,9 +179,18 @@ func stored(t *testing.T, settings map[string]any) string {
 	return string(data)
 }
 
+// files are [prefs files] lines of paths, none restarting a process.
+func files(paths ...string) []prefs.File {
+	out := make([]prefs.File, len(paths))
+	for i, path := range paths {
+		out[i] = prefs.File{Path: path}
+	}
+	return out
+}
+
 func TestCaptureSavesWhatChanged(t *testing.T) {
 	w := newWorld(t, prefs.Lists{
-		Files: []string{"~/.config/tool/settings.json", "~/.config/tool/held.json", "~/.config/tool/absent.json", "~/.config/folder", "~/Library/Tool/*20[0-9][0-9].[0-9]/options", "~/missing.json"},
+		Files: files("~/.config/tool/settings.json", "~/.config/tool/held.json", "~/.config/tool/absent.json", "~/.config/folder", "~/Library/Tool/*20[0-9][0-9].[0-9]/options", "~/missing.json"),
 		Deny:  []string{"net.chatty.*"},
 	})
 	if err := w.p.StartFresh(); err != nil {
@@ -557,7 +566,7 @@ func TestLivePatternsMatchAsBefore(t *testing.T) {
 // it: a wildcard matches a hidden name too, and [^...] is a class's
 // complement.
 func TestPatterns(t *testing.T) {
-	w := newWorld(t, prefs.Lists{Files: []string{"~/Tool/*20[0-9][0-9].[0-9]/opts", "~/Other/[^x]*/conf"}, Deny: []string{"jetbrains.*.csat", "a.[!b].c"}})
+	w := newWorld(t, prefs.Lists{Files: files("~/Tool/*20[0-9][0-9].[0-9]/opts", "~/Other/[^x]*/conf"), Deny: []string{"jetbrains.*.csat", "a.[!b].c"}})
 	writeRecord(t, w.state, `{"on": "started fresh"}`)
 	for _, dir := range []string{"Tool/App2026.2/opts/x", "Tool/.App2026.3/opts/x", "Tool/App26.2/opts/x", "Other/abc/conf", "Other/xyz/conf"} {
 		w.write(t, filepath.Join(w.home, dir), "x")
