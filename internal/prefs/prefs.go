@@ -105,7 +105,7 @@ type Restored struct {
 // never saved; the apps domains belong to when their names don't say, each
 // a pattern and a bundle id; and the settings bound to one Mac.
 type Lists struct {
-	Files        []string
+	Files        []File
 	Keys         []Keys
 	Deny         []string
 	Apps         [][2]string

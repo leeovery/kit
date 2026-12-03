@@ -158,7 +158,7 @@ not the `[prefs …]` sections or the ordering options on a `[manual]` line.
 | `[power settings]` | A setting in `pmset` form | `kit power` |
 | `[backup exclusions]` | A folder | `kit backup-exclusion` |
 | `[spotlight exclusions]` | A folder | `kit spotlight-exclusion` |
-| `[prefs files]` | A settings file, or a folder | By hand |
+| `[prefs files]` | A file or folder, `--restart` | By hand |
 | `[prefs keys]` | A domain, its keys, `--restart` | By hand |
 | `[prefs deny]` | A domain left out | By hand |
 | `[prefs apps]` | A domain, then its app's bundle id | By hand |
@@ -189,6 +189,9 @@ works like this:
   hourly run. Nothing else from the store comes with it.
 - **It stops holding if you change those keys,** such as moving a Dock tile. The nightly save
   then keeps your Dock as it is.
+
+A `[prefs files]` line takes `--restart` too, after its path. A restore restarts that process
+once it puts back a file the line names, such as Finder for its sidebar file.
 
 The keys a `[prefs keys]` line names belong to apps' settings. While prefs is on, `kit status`
 never lists them as new or changed macOS settings.

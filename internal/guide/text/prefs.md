@@ -16,7 +16,9 @@ prefs; a clone of kit-config made otherwise may fetch every branch.
   now), each capture that changed anything a commit, so a restore can go
   back to a date (`kit prefs history`).
 - `[prefs files]` lists settings files beside the domains: a file its
-  program replaces when it saves, which a link would lose.
+  program replaces when it saves, which a link would lose. A line is the
+  path, then --restart and a process to restart once a file it names is
+  restored, if one needs it, as Finder for its sidebar's file.
 - `[prefs keys]` keeps chosen keys of one domain, those alone, even a
   domain prefs skips, as Apple's are (below).
 - `[prefs deny]` leaves domains out; `[prefs apps]` says whose a domain is

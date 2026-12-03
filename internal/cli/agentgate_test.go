@@ -365,5 +365,14 @@ func readsAsDeclarations(t *testing.T, example string) error {
 			return err
 		}
 	}
+	files, err := cfg.List(config.PrefsFilesKind, "laptop")
+	if err != nil {
+		return err
+	}
+	for _, e := range files.Entries {
+		if _, err := prefs.ParseFile(e); err != nil {
+			return err
+		}
+	}
 	return nil
 }

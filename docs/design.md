@@ -1675,7 +1675,8 @@ Every preferences domain that isn't Apple's or the system's (no dot in its name,
 and `import` (cfprefsd's view; a plist copied behind its back half-sticks), and the settings files
 `[prefs files]` names (folders taken whole, dot-files and all but Finder's `.DS_Store`; globs
 matching each part as rsync's wildmatch does, as a data restore reads them: a wildcard matches a
-hidden name too). Each Mac saves into its own folder of one git branch, kit-config's `prefs`, in
+hidden name too; a line's path, then `--restart` a process, as `[prefs keys]` takes it, restarted
+once a restore puts back a file the line names, as a folder's or a glob's file). Each Mac saves into its own folder of one git branch, kit-config's `prefs`, in
 prefsync's format byte for byte: `<mac>/domains/<domain>.plist`, sorted XML as Python's plistlib
 writes it, the keys that change by themselves stripped (window frames, list views, file dialogs,
 Sparkle's check times); `<mac>/files/` mirroring each file's path under the home folder (`_root/`
@@ -1793,7 +1794,8 @@ refused clone uninstalls it all the same, deleting none of its saved settings an
   them, and saves no domain declared so whole. Restore (full, named or `--pending`) merges
   them into the domain as exported (the whole domain imported back, its other keys as they
   were, so it holds whether import merges or replaces), saving the live copy first, then
-  `killall`s the process once, when anything changed. An array's item holding a file's URL
+  `killall`s the process when anything changed: once a restore, after its settings files are
+  back too, a process `[prefs files]` lines name as well restarted once in all. An array's item holding a file's URL
   (`_CFURLString`) whose file isn't on this Mac, as a Dock tile of an app not installed, is
   left out, and the domain held, "waiting for apps to put its items back": the record keeps
   each item left out (its key, its place in the stored array, its file, the item as XML) and a

@@ -105,8 +105,8 @@ func normalised(m map[string]any) ([]byte, error) {
 // ignored); an entry with *, ? or [ is a glob.
 func (p *Prefs) settingsFiles() []string {
 	var out []string
-	for _, entry := range p.Lists.Files {
-		expanded := p.expand(entry)
+	for _, f := range p.Lists.Files {
+		expanded := p.expand(f.Path)
 		roots := []string{expanded}
 		if wildmatch.HasWildcards(expanded) {
 			roots = glob(expanded)

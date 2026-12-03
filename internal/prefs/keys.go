@@ -35,9 +35,6 @@ type Keys struct {
 // domain with it, as it does a domain kept whole.
 const keysDir = "keys"
 
-// restartOption names the process a [prefs keys] line restarts.
-const restartOption = "--restart"
-
 // ParseKeys reads a [prefs keys] line: its domain, then the keys kept,
 // then --restart and a process's name, if any. A line that doesn't read
 // so is refused, saying where.
@@ -51,27 +48,16 @@ func ParseKeys(e config.Entry) (Keys, error) {
 
 func readKeys(domain, options string) (Keys, error) {
 	k := Keys{Domain: domain}
-	words, err := config.Words(options)
+	restart, words, err := readRestart("[prefs keys]", options)
 	if err != nil {
 		return k, err
 	}
-	for i := 0; i < len(words); i++ {
-		w := words[i]
-		switch {
-		case w == restartOption && k.Restart != "":
-			return k, fmt.Errorf("%s is there twice: a line restarts one process", restartOption)
-		case w == restartOption && (i+1 == len(words) || strings.HasPrefix(words[i+1], "-")):
-			return k, fmt.Errorf("%s needs a process's name after it, as in %s Dock", restartOption, restartOption)
-		case w == restartOption:
-			i++
-			k.Restart = words[i]
-		case strings.HasPrefix(w, "-"):
-			return k, fmt.Errorf("%q isn't one of [prefs keys]'s options: %s", w, restartOption)
-		case slices.Contains(k.Keys, w):
+	k.Restart = restart
+	for _, w := range words {
+		if slices.Contains(k.Keys, w) {
 			return k, fmt.Errorf("%s is named twice", w)
-		default:
-			k.Keys = append(k.Keys, w)
 		}
+		k.Keys = append(k.Keys, w)
 	}
 	if len(k.Keys) == 0 {
 		return k, fmt.Errorf("%s names no keys: the keys kept follow the domain, as in com.apple.dock persistent-apps", domain)
@@ -229,12 +215,11 @@ type merging struct {
 	held       map[string]KeysHeld
 }
 
-// restoreKeys restores each of keys into its domain, into report, then
-// restarts each process named by those it changed, once: from its stored
-// copy (restoreStored), or, held for what its restore left out, only that
+// restoreKeys restores each of keys into its domain, into report, noting
+// in restart the process named by each it changed: from its stored copy
+// (restoreStored), or, held for what its restore left out, only that
 // (putBack).
-func (p *Prefs) restoreKeys(ctx context.Context, report *RestoreReport, keys []Keys, how merging) {
-	restart := map[string]bool{}
+func (p *Prefs) restoreKeys(ctx context.Context, report *RestoreReport, keys []Keys, how merging, restart map[string]bool) {
 	for _, k := range keys {
 		var changed bool
 		var err error
@@ -250,10 +235,6 @@ func (p *Prefs) restoreKeys(ctx context.Context, report *RestoreReport, keys []K
 		if changed && k.Restart != "" {
 			restart[k.Restart] = true
 		}
-	}
-	for _, process := range slices.Sorted(maps.Keys(restart)) {
-		// One not running reads its settings as it starts.
-		_, _ = p.Run.Run(ctx, runner.Command{Name: "killall", Args: []string{process}})
 	}
 }
 
