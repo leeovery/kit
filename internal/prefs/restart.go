@@ -71,7 +71,7 @@ func ParseFile(e config.Entry) (File, error) {
 // holding it, or a glob matching either.
 func (p *Prefs) restartFor(target string, restart map[string]bool) {
 	for _, f := range p.Lists.Files {
-		if f.Restart != "" && covers(p.expand(f.Path), target) {
+		if f.Restart != "" && covers(filepath.Clean(p.expand(f.Path)), target) {
 			restart[f.Restart] = true
 		}
 	}

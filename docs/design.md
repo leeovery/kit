@@ -122,9 +122,9 @@ those comments, as nothing written by hand goes without being asked.
   items, timestamps, the Dock's apps, Apple's account's last locale), not one macOS keeps for
   itself that the snapshot never declares (one whose value holds a date, or one the never list
   for the Mac's macOS says, the newest at or below the version `sw_vers` gives: versions, places,
-  histories, caches, upgrade and migration markers, Finder's sidebar; with no version read, no
-  list), its value taken quietly, so one left out no more shows only once it changes, and, with
-  kit prefs
+  histories, caches, upgrade and migration markers, the sections and order of Finder's sidebar,
+  never whether it shows; with no version read, no list), its value taken quietly, so one left
+  out no more shows only once it changes, and, with kit prefs
   on, not a key a `[prefs keys]` line keeps (kit prefs' own matching, `prefs.Lists.Keeps`:
   its value stays in the record, for when no line keeps it) is extra, and reconcile adopts it or puts it back as
   it was (a dict whose entries are declared is watched entry by entry). One removed since is
@@ -1036,7 +1036,9 @@ setup use to look after that sign-in, never get it. Not declared, or not synced 
 run as before; a config, secrets section or line that
 won't read is the same, the step's log told why, once a run. git gets it because git over https
 signs in through `gh auth git-credential`, which git starts itself, with git's environment: so an
-https kit-config remote needs no sign-in of gh's own either, and an SSH remote needs none. As for
+https kit-config remote needs no sign-in of gh's own either, and the token pushes it, so needs write
+access to kit-config's repository (Contents: read and write; one that only reads fails each push
+with a 403), while an SSH remote needs none, read access enough for gh's checks. As for
 gh, the layer beneath hides it in all git gives back, and no log holds a command's environment. No
 other program gets it.
 

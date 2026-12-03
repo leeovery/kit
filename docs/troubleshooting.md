@@ -75,8 +75,16 @@ kit's gh and git commands are those whose command is gh or git itself:
 A script, or `sh -c` around gh, doesn't get the token. If kit-config's remote is an https URL,
 git signs in through gh, with the token. An SSH remote needs no sign-in from gh.
 
-The token needs read access to kit-config's repository. Without it, the check fails with
+The token needs access to kit-config's repository. Without it, the check fails with
 `Could not resolve to a Repository`, and kit pushes neither kit-config nor your apps' settings.
+
+| kit-config's remote | The token needs |
+|---|---|
+| An https URL | Contents: read and write |
+| An SSH URL | Read access |
+
+With an https remote, git pushes with the token. A token that can only read fails each push
+with a 403 error.
 
 ## An install waits for a password
 

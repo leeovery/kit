@@ -172,8 +172,8 @@ func TestHomebrewsTokenCutShortIsKeptFromWhatKitRecords(t *testing.T) {
 }
 
 // A token kit can't read, as a line in ~/.secrets.zsh kit didn't write, is
-// none to give: gh runs as it always has, and the run's log says why,
-// never the value.
+// none to give: gh and git run as they always have, and the run's log says
+// why, once, never the value.
 func TestAGitHubTokenThatWontReadIsLogged(t *testing.T) {
 	w := ghWorld(t, "laptop", "export GH_TOKEN=plain-token-value\n")
 	out, errOut, _ := w.run(t, "status")
@@ -188,8 +188,8 @@ func TestAGitHubTokenThatWontReadIsLogged(t *testing.T) {
 		data, _ := os.ReadFile(l)
 		logged += string(data)
 	}
-	if want := "gh runs without GH_TOKEN: ~/.secrets.zsh holds GH_TOKEN otherwise than kit writes it"; strings.Count(logged, want) != 1 {
-		t.Errorf("the run's log holds\n%s\nwant %q once, for the run's two gh commands", logged, want)
+	if want := "gh and git run without GH_TOKEN: ~/.secrets.zsh holds GH_TOKEN otherwise than kit writes it"; strings.Count(logged, want) != 1 {
+		t.Errorf("the run's log holds\n%s\nwant %q once, for the run's gh and git commands", logged, want)
 	}
 	noSecretKept(t, w, out+errOut)
 }

@@ -1,6 +1,6 @@
 # macOS settings: set once, kept on every Mac
 
-Change a setting in System Settings as you always do, then tell kit to keep it. kit reads the
+Change a setting in System Settings, then tell kit to keep it. kit reads the
 value this Mac has and declares it in kit-config, and each Mac it's declared for gets it.
 kit also watches the Dock, Finder, the trackpad and more, so a change you forgot still
 turns up. `kit power` and `kit git-config` keep power and git settings the same way. kit watches
@@ -47,7 +47,7 @@ pull.rebase true
 - **`kit apply` sets what you declared.** kit writes each line you add, on a new Mac too, and
   each macOS or power line you change.
 - **You see the change at once.** After kit changes a setting, it restarts what
-  shows it, such as the Dock, Finder, Control Center or the menu bar, and reloads keyboard shortcuts.
+  shows it, such as the Dock, Finder or the menu bar, and reloads keyboard shortcuts.
 - **A change by hand is never undone behind your back.** If a declared setting changes on the
   Mac, `kit apply` leaves it. It's drift: you keep the new value or put back the
   declared one.
@@ -82,9 +82,10 @@ kit ignores values macOS writes by itself, so they never show as drift:
 - window sizes and positions, and the columns of a table;
 - recent files, folders and places;
 - timestamps, dates, versions and caches;
-- the apps in the Dock, and Finder's sidebar and views of the Trash and the network.
+- the apps in the Dock, and Finder's views of the Trash and the network;
+- how wide Finder's sidebar is, and which sections are open.
 
-git is different: every global setting kit-config doesn't declare shows up.
+git differs: every global setting kit-config doesn't declare shows up.
 
 ## Good to know
 

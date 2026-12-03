@@ -25,7 +25,7 @@ func (a *app) ghToken() gh.Token {
 		value, ok, err := a.declaredGHToken()
 		if err != nil {
 			told.Do(func() {
-				event.Log(ctx, event.Logged{Line: "gh runs without " + gh.TokenVariable + ": " + err.Error(), Alert: true})
+				event.Log(ctx, event.Logged{Line: "gh and git run without " + gh.TokenVariable + ": " + err.Error(), Alert: true})
 			})
 		}
 		return value, ok && err == nil

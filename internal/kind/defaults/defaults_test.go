@@ -330,29 +330,42 @@ func TestADeclaredSettingThatsNoiseIsComparedAsDeclared(t *testing.T) {
 	}
 }
 
-// Every setting a Mac on macOS 26 had in the watched domains, set after
-// kit took their values: what's macOS's own, as the snapshot judges it, or
-// noise, never shows, the person's choices beside it do.
+// Every setting a Mac on macOS 26 had in the watched domains, and their
+// currentHost copies, set after kit took their values: what's macOS's own,
+// as the snapshot judges it, or noise, never shows, the person's choices
+// beside it do. kit reads a currentHost copy only once a setting in it is
+// declared, so one is, in each, as the Mac has it.
 func TestMacOSsOwnStateIsntAnExtra(t *testing.T) {
 	data, err := os.ReadFile("testdata/macos-26.tsv")
 	if err != nil {
 		t.Fatal(err)
 	}
-	m := newMac(t)
-	list := m.declare()
-	m.items(list)
+	const declared = "<key>Declared</key><true/>"
 	bodies := map[string]string{}
-	var want []string
+	var pairs, want []string
 	for line := range strings.Lines(string(data)) {
-		fields := strings.Split(strings.TrimSuffix(line, "\n"), "\t")
-		if strings.HasPrefix(line, "#") || strings.HasPrefix(fields[2], "currentHost:") {
+		if strings.HasPrefix(line, "#") {
 			continue
 		}
-		bodies[fields[2]] += "<key>" + fields[3] + "</key>" + placeholders[fields[1]]
+		fields := strings.Split(strings.TrimSuffix(line, "\n"), "\t")
+		domain := fields[2]
+		if _, seen := bodies[domain]; !seen && strings.HasPrefix(domain, "currentHost:") {
+			bodies[domain] = declared
+			pairs = append(pairs, domain+":Declared", "-bool true")
+		}
+		bodies[domain] += "<key>" + fields[3] + "</key>" + placeholders[fields[1]]
 		if fields[0] == "kept" {
-			want = append(want, fields[2]+":"+fields[3]+" extra")
+			want = append(want, domain+":"+fields[3]+" extra")
 		}
 	}
+	m := newMac(t)
+	list := m.declare(pairs...)
+	for domain := range bodies {
+		if strings.HasPrefix(domain, "currentHost:") {
+			m.set(domain, declared)
+		}
+	}
+	m.items(list)
 	for domain, body := range bodies {
 		m.set(domain, body)
 	}
@@ -368,6 +381,9 @@ func TestMacOSsOwnStateIsntAnExtra(t *testing.T) {
 				t.Errorf("left out %s, the person's choice", item)
 			}
 		}
+	}
+	if !slices.ContainsFunc(want, func(item string) bool { return strings.HasPrefix(item, "currentHost:") }) {
+		t.Error("no currentHost choice replayed")
 	}
 }
 

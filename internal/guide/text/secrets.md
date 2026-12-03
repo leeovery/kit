@@ -98,7 +98,10 @@ reference in full:
   kit-config's repository: without that, the privacy check and every push
   fail with "Could not resolve to a Repository". git over https signs in
   through gh's credential helper, which git starts itself, so that gets the
-  token too; an SSH remote needs none. Until the token has synced, gh and
+  token too, and pushes with it: for an https remote the token needs write
+  access to kit-config's repository (Contents: read and write), or every
+  push fails with a 403. An SSH remote needs no sign-in from gh, so read
+  access is enough. Until the token has synced, gh and
   git sign in their own way.
 
 Nothing else gets a secret: a step's environment is kit's, not the shell's,

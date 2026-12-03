@@ -45,19 +45,23 @@ func TestParseFile(t *testing.T) {
 
 // A settings file put back restarts the process its [prefs files] line
 // names, once it's in place: a line naming the file, a folder holding it,
-// or a glob matching either. A line naming none, a file the same already,
-// and a dry run restart nothing.
+// or a glob matching either, from ~ or from /, with a slash at its end or
+// not. A line naming none, a file the same already, and a dry run restart
+// nothing.
 func TestARestoredFileRestartsItsLinesProcess(t *testing.T) {
 	sidebar := ".config/sharedfilelist/Favorite Items.sfl4"
 	for _, c := range []struct {
 		name    string
 		line    prefs.File
+		inHome  bool
 		live    string
 		dryRun  bool
 		restart bool
 	}{
 		{name: "the file's line", line: prefs.File{Path: "~/" + sidebar, Restart: "Finder"}, restart: true},
 		{name: "a folder's line", line: prefs.File{Path: "~/.config/sharedfilelist", Restart: "Finder"}, restart: true},
+		{name: "a folder's line from /, ending in a slash", line: prefs.File{Path: "/.config/sharedfilelist/", Restart: "Finder"}, inHome: true, restart: true},
+		{name: "the file's line from /", line: prefs.File{Path: "/" + sidebar, Restart: "Finder"}, inHome: true, restart: true},
 		{name: "a glob's line", line: prefs.File{Path: "~/.config/*", Restart: "Finder"}, restart: true},
 		{name: "a line naming no process", line: prefs.File{Path: "~/" + sidebar}},
 		{name: "another file's line", line: prefs.File{Path: "~/.config/sharedfilelist/Other.sfl4", Restart: "Finder"}},
@@ -65,7 +69,11 @@ func TestARestoredFileRestartsItsLinesProcess(t *testing.T) {
 		{name: "a dry run", line: prefs.File{Path: "~/" + sidebar, Restart: "Finder"}, dryRun: true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			w := newWorld(t, prefs.Lists{Files: []prefs.File{c.line}})
+			w := newWorld(t, prefs.Lists{})
+			if c.inHome {
+				c.line.Path = w.home + c.line.Path
+			}
+			w.p.Lists.Files = []prefs.File{c.line}
 			w.write(t, filepath.Join(w.clone, "laptop", "files", sidebar), "the saved sidebar")
 			if c.live != "" {
 				w.write(t, filepath.Join(w.home, sidebar), c.live)
