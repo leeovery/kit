@@ -27,7 +27,7 @@ At a terminal, `kit` on its own opens a menu of what to run next.
 `kit machine add` adds a Mac to kit-config, empty or as a copy of another (`--from`).
 `kit terminal ghostty` sets the terminal, and `kit terminal --none` takes it out.
 `kit nightly at` shows when the nightly run falls due, and `kit nightly at 04:30` moves it.
-`kit agent <topic>` prints one topic of the guide, and `kit agent --help` lists the topics.
+`kit agent <topic>` prints one topic of its guide to changing your Mac, and `kit agent --help` lists the topics.
 
 ## Packages
 

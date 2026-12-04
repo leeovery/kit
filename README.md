@@ -58,14 +58,14 @@ You need macOS 15 or later on Apple silicon, the Macs Homebrew supports. On an I
 Homebrew gives only its best effort. You also need a GitHub account, where kit makes a private
 kit-config if you have none. 1Password is needed only for secrets.
 
-On a Mac you already use, give this prompt to Claude Code or another agent:
+On a Mac you already use, with Homebrew, give this prompt to Claude Code or another agent:
 
 ```text
 Install kit with `brew install leeovery/tools/kit`,
 then run `kit setup` and follow what it prints.
 ```
 
-Your agent reads the guide `kit setup` prints, then goes through its questions with you.
+Your agent reads the guide `kit setup` prints, asks you what `kit init` needs, then runs it.
 
 <details>
 <summary>Set it up yourself</summary>
@@ -76,6 +76,14 @@ brew install leeovery/tools/kit
 # Make or join kit-config, declaring this Mac
 kit init
 ```
+
+`kit init` asks a few questions, then runs `kit apply`.
+[Your first kit-config](docs/first-config.md) says what it declares.
+
+</details>
+
+<details>
+<summary>Removing kit</summary>
 
 kit has no uninstall command. Before `brew uninstall kit`, delete
 `~/Library/LaunchAgents/com.leeovery.kit.nightly.plist`, or launchd keeps opening kit.app every
@@ -89,26 +97,26 @@ hour. Uninstalling kit leaves:
 
 </details>
 
+On a blank Mac, skip all this: [one line in Terminal](#a-blank-mac-from-one-line) sets it up.
+
 ## Quick start
 
-By hand, on a Mac you already use:
+Once kit looks after your Mac, however it was set up:
 
 ```bash
-# Make or join kit-config, declaring this Mac
-kit init
 # See how this Mac stands against kit-config
 kit status
-# Later: keep or undo what you changed by hand
+# Install jq, and declare it for this Mac
+kit brew add jq
+# Keep or undo what you changed by hand
 kit reconcile
 ```
 
-`kit init` asks a few questions, then runs `kit apply`.
-[Your first kit-config](docs/first-config.md) says what it declares.
+## A blank Mac, from one line
 
-## Your next Mac, from one line
-
-Once kit-config holds your set-up, a blank Mac needs only one line in Terminal. You sign in to
-GitHub on your phone, and the boot installs the rest, ending in `kit apply`.
+Paste one line into Terminal on a blank Mac, and kit sets it up from kit-config. If you have no
+kit-config yet, kit asks which repository to use, or creates one. You sign in to GitHub on your
+phone, and kit installs the rest, ending in `kit apply`.
 
 ```bash
 # On a blank Mac, in Terminal

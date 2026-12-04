@@ -8,7 +8,7 @@ Mac, so that each change lands on your next Mac too.
 ## Try it
 
 ```bash
-# The guide for agents, this config's facts first
+# The guide to changing your Mac, facts first
 kit agent
 ```
 
@@ -92,7 +92,7 @@ An agent can't do these, so it asks you:
 
 ## Good to know
 
-- **No question waits on a terminal.** Without one, kit takes the safe answer, or fails and
+- **Without a terminal, kit never waits on a question.** It takes the safe answer, or fails and
   names the flag that gives one.
 - **`kit setup` and `kit agent` print text,** at a terminal or not, and refuse `--json`. So do
   help and `kit` alone.
@@ -106,7 +106,7 @@ An agent can't do these, so it asks you:
 | Command or flag | What it does |
 |---|---|
 | `kit setup` | The guide to setting kit up on a Mac in use |
-| `kit agent` | The guide, this config's facts first |
+| `kit agent` | The guide to changing your Mac, facts first |
 | `kit agent <topic>` | One topic, such as `secrets` |
 | `kit agent order <name>` | Where a step falls in a new Mac's run |
 | `--json` | One JSON document, but from the guides and help |

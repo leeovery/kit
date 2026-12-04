@@ -215,15 +215,24 @@ About 700 words, in this order:
    Every screen is the clip's window, whole, so all are one size and their text one scale. The
    grid runs two to a row, an even number of screens, each `width` a quarter of its pixels. As
    in Switchboard's, a `<br>` sets each caption under its screen, the one place one's allowed.
-4. **Install:** one line of requirements; then the prompt a reader gives an agent on a Mac in
-   use, in a `text` fence to copy, a sentence before it on who it's for and one after on what
-   the agent does; then a collapsed `<details>` panel, "Set it up yourself", holding the
-   commands by hand (`brew install`, then `kit init`) and the notes on removing kit. Leave a
-   blank line after `<summary>`, or the GitHub app shows the Markdown inside as text.
-5. **Quick start:** two to four commands, a comment above each, `kit init` first.
-6. **Your next Mac:** the boot's one line for a blank Mac, a sentence on what it does, and a
-   link to `docs/new-mac.md`. The boot is never in Install: it sets up a blank Mac from
-   kit-config, rather than installing kit on the Mac you use.
+4. **Install,** in this order:
+   - the requirements, Homebrew among them, in one short paragraph;
+   - one sentence on who the prompt is for (you, on a Mac you use, with Homebrew and an agent),
+     then the prompt in a `text` fence to copy, then one sentence on what the agent does;
+   - a collapsed `<details>` panel, "Set it up yourself": `brew install` and `kit init`, a
+     comment above each, then a sentence on what `kit init` does and one linking its page;
+   - a second collapsed panel, "Removing kit": the notes on removing kit;
+   - one sentence for a reader on a blank Mac, with an in-page link to the blank-Mac section.
+
+   Leave a blank line after each `<summary>`, or the GitHub app shows the Markdown inside as
+   text.
+5. **Quick start:** two to four commands, a comment above each, for any Mac kit looks after,
+   however it was set up: `kit status`, `kit brew add jq` and `kit reconcile`. `kit init` stays
+   in the Install panel.
+6. **A blank Mac:** three sentences on setting one up from kit-config, kit asking which
+   repository to use, or creating one, if there's none; then the one line pasted into Terminal;
+   then a link to `docs/new-mac.md`. That line never goes in Install: it sets up a blank Mac,
+   rather than installing kit on the Mac you use.
 7. **Questions:** four or five one-line answers to readers' objections, each linking to a page.
 8. **Where next:** the docs index (`docs/README.md`), commands, configuration, troubleshooting;
    one line for contributors.
