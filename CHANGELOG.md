@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.13] - 2026-12-04
+
+Agents can now set up a Mac already in use by following a guide that `kit setup` prints.
+
+💥 Breaking
+- `kit setup` is now `kit init` — scripts and habits that ran `kit setup` with flags such as `--create`, `--join` or `--mac` must call `kit init` instead.
+
+✨ Added
+- `kit setup` prints a step-by-step guide for an agent setting up a Mac in use, covering what to check, what to ask the person, running `kit init`, and what to tell them after.
+
+🔧 Changed
+- Messages, prompts, logs and the commit message from setup now say `kit init`, and boot errors tell you to paste "the boot's line" into Terminal again.
+- The agent topic `kit agent in-use` is gone, folded into the `kit setup` guide.
+
 ## [0.6.12] - 2026-12-04
 
 🔧 Changed
