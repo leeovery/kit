@@ -215,12 +215,19 @@ About 700 words, in this order:
    Every screen is the clip's window, whole, so all are one size and their text one scale. The
    grid runs two to a row, an even number of screens, each `width` a quarter of its pixels. As
    in Switchboard's, a `<br>` sets each caption under its screen, the one place one's allowed.
-4. **Install:** one line of requirements, the commands, one line on removing kit.
-5. **Quick start:** two to four commands, a comment above each.
-6. **Questions:** four or five one-line answers to readers' objections, each linking to a page.
-7. **Where next:** the docs index (`docs/README.md`), commands, configuration, troubleshooting;
+4. **Install:** one line of requirements; then the prompt a reader gives an agent on a Mac in
+   use, in a `text` fence to copy, a sentence before it on who it's for and one after on what
+   the agent does; then a collapsed `<details>` panel, "Set it up yourself", holding the
+   commands by hand (`brew install`, then `kit init`) and the notes on removing kit. Leave a
+   blank line after `<summary>`, or the GitHub app shows the Markdown inside as text.
+5. **Quick start:** two to four commands, a comment above each, `kit init` first.
+6. **Your next Mac:** the boot's one line for a blank Mac, a sentence on what it does, and a
+   link to `docs/new-mac.md`. The boot is never in Install: it sets up a blank Mac from
+   kit-config, rather than installing kit on the Mac you use.
+7. **Questions:** four or five one-line answers to readers' objections, each linking to a page.
+8. **Where next:** the docs index (`docs/README.md`), commands, configuration, troubleshooting;
    one line for contributors.
-8. **Licence.**
+9. **Licence.**
 
 A benefit gets a bullet and a page, never a section of the README. The commands table, the
 config layout and the gates live on their own pages.
