@@ -184,7 +184,7 @@ func TestPasswordRefusedOrNotNeeded(t *testing.T) {
 	b, _ := newBoot(t, run, GitHub{}, &asker{secrets: []string{"a", "b", "c"}})
 	read(t, b, map[string]string{config.File: kitToml}, "laptop")
 	b.Keep = func(string) { t.Error("kept a password sudo refused") }
-	if err := b.passwordStep().Apply(context.Background(), check.Result{}); err == nil || err.Error() != "sudo refused the password: paste the install line into Terminal again" || b.Held() {
+	if err := b.passwordStep().Apply(context.Background(), check.Result{}); err == nil || err.Error() != "sudo refused the password: paste the boot's line into Terminal again" || b.Held() {
 		t.Errorf("apply = %v, held %v", err, b.Held())
 	}
 

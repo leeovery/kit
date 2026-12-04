@@ -81,8 +81,8 @@ it, or takes the safe one.
 - `kit` alone prints its help: `kit status` is the report.
 
 Every command takes `--json`, for one JSON document to read, but `kit`
-alone, help (kit help, `--help`, or a group alone, as `kit brew`) and
-`kit agent`, which print text and refuse it, and `kit splash`, which plays
-only at a terminal. With `--json`, what went wrong is a document too:
-`error`, what it was, and `exit`, the status; after the command's own
-document, it's a line on standard error.
+alone, help (kit help, `--help`, or a group alone, as `kit brew`),
+`kit agent` and `kit setup`, which print text and refuse it, and
+`kit splash`, which plays only at a terminal. With `--json`, what went
+wrong is a document too: `error`, what it was, and `exit`, the status;
+after the command's own document, it's a line on standard error.

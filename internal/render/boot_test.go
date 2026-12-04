@@ -82,7 +82,7 @@ func TestBootFace(t *testing.T) {
 		t.Errorf("chose %d; want studio", i)
 	}
 	f.Emit(event.StepFinished{Time: now, Step: "mac", Result: check.Result{State: check.OK, Summary: "studio"}})
-	f.Emit(event.StepFinished{Time: now, Step: "password", Result: check.Result{State: check.Failed, Reason: "sudo refused the password: paste the install line into Terminal again"}})
+	f.Emit(event.StepFinished{Time: now, Step: "password", Result: check.Result{State: check.Failed, Reason: "sudo refused the password: paste the boot's line into Terminal again"}})
 	f.Emit(event.StepStarted{Time: now, Step: "homebrew"})
 	f.Emit(event.Doing{Time: now, Step: "homebrew", Says: "installing"})
 	f.Emit(event.Output{Time: now, Step: "homebrew", Line: "==> Installing Command Line Tools"})

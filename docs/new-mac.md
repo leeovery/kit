@@ -82,7 +82,7 @@ sign-in as a step by hand, and give the `[app store apps]` header `--after` its 
 
 ## Good to know
 
-- **A failure is no dead end.** Paste the install line again, and the boot skips the steps
+- **A failure is no dead end.** Paste the line again, and the boot skips the steps
   already done.
 - **After the boot, run `kit apply` again.** It installs what failed or waited, and never
   removes anything.
@@ -93,7 +93,7 @@ sign-in as a step by hand, and give the `[app store apps]` header `--after` its 
 |---|---|
 | `kit machine add <name> --from <mac>` | Adds a Mac, a copy of another |
 | `kit apply` | Installs what's declared and missing |
-| `kit bootstrap` | The boot, which the install line runs |
+| `kit bootstrap` | The boot, which the line runs |
 
 ## Related
 

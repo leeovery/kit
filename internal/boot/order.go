@@ -183,7 +183,7 @@ func (b *Boot) givePassword(ctx context.Context) error {
 	case ctx.Err() != nil:
 		return ctx.Err()
 	case err != nil:
-		return errors.New("sudo refused the password: paste the install line into Terminal again")
+		return errors.New("sudo refused the password: paste the boot's line into Terminal again")
 	}
 	b.mu.Lock()
 	b.held = true
@@ -231,7 +231,7 @@ func (b *Boot) homebrewStep() engine.Step {
 		},
 		Apply: func(ctx context.Context, _ check.Result) error {
 			if !b.Held() {
-				return errors.New("needs this Mac's password: paste the install line into Terminal")
+				return errors.New("needs this Mac's password: paste the boot's line into Terminal")
 			}
 			b.doing(HomebrewStep, "installing")
 			return brew.Install(ctx, b.Run)

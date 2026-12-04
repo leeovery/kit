@@ -38,9 +38,9 @@ func newBootstrapCommand(a *app) *cobra.Command {
 	var handedOver bool
 	cmd := &cobra.Command{
 		Use:   "bootstrap",
-		Short: "Set up a new Mac, from nothing: the install script runs it",
-		Long: `Set up a new Mac, from nothing: the install script runs it, and pasting the
-install line into Terminal again carries on where it stopped.
+		Short: "Set up a new Mac, from nothing: the boot's line runs it",
+		Long: `Set up a new Mac, from nothing: one line pasted into Terminal runs it, and
+pasting the boot's line again carries on where it stopped.
 
 It signs in to GitHub on your phone, asks which of your Macs this is and for
 the password once, then installs the rest without you: Homebrew, the
@@ -56,7 +56,7 @@ another. With neither there, it asks: one of your private repositories,
 one named as owner/name, or a new one, created private. A new or empty one
 starts with this Mac alone, and the terminal you choose, committed and
 pushed. Without a terminal it stops, naming --config: a new one is made at
-a terminal, or with kit setup. An empty one --config names starts with no
+a terminal, or with kit init. An empty one --config names starts with no
 terminal there, the boot staying in Terminal: kit terminal names one.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -444,17 +444,17 @@ func (*plainAsker) Text(_ context.Context, step, question, _ string) (string, er
 // the flag that answers it.
 func unanswered(step, question string) error {
 	if step == boot.GitHubStep {
-		return fmt.Errorf("%w: %s: name your config repository with --config owner/name; a new one is made at a terminal, or with kit setup (the %s step)", errNoTerminal, question, step)
+		return fmt.Errorf("%w: %s: name your config repository with --config owner/name; a new one is made at a terminal, or with kit init (the %s step)", errNoTerminal, question, step)
 	}
 	return fmt.Errorf("%w: give this Mac's name with --mac (the %s step)", errNoTerminal, step)
 }
 
 // Secret fails: a password is typed at a terminal.
 func (*plainAsker) Secret(_ context.Context, step, _ string) (string, error) {
-	return "", fmt.Errorf("%w: the password is asked at a terminal (the %s step): paste the install line into Terminal", errNoTerminal, step)
+	return "", fmt.Errorf("%w: the password is asked at a terminal (the %s step): paste the boot's line into Terminal", errNoTerminal, step)
 }
 
 // Wait fails, saying what there's to do.
 func (*plainAsker) Wait(_ context.Context, step, _, todo string, _ []boot.Key) (string, error) {
-	return "", fmt.Errorf("%w: %s, then paste the install line into Terminal again (the %s step)", errNoTerminal, strings.TrimSuffix(todo, ", then press enter"), step)
+	return "", fmt.Errorf("%w: %s, then paste the boot's line into Terminal again (the %s step)", errNoTerminal, strings.TrimSuffix(todo, ", then press enter"), step)
 }

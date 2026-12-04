@@ -1,4 +1,4 @@
-// Package setup is kit setup: a Mac in use brought onto kit all the way, as
+// Package setup is kit init: a Mac in use brought onto kit all the way, as
 // the boot brings a new one. GitHub's sign-in, GitHub's CLI's when it has
 // one, else the boot's; the config repository, created or joined, cloned as
 // the boot clones it; this Mac's name; then the snapshot, the Mac declared
@@ -116,7 +116,7 @@ type Declaring struct {
 	Empty bool
 }
 
-// Setup is kit setup, and what it runs with.
+// Setup is kit init, and what it runs with.
 type Setup struct {
 	Run  runner.Runner
 	Sink event.Sink
@@ -192,7 +192,7 @@ func PartWay(stateDir string) bool {
 // finderFile is the file Finder leaves in a folder it's shown.
 const finderFile = ".DS_Store"
 
-// Empty reports whether dir, the config folder, is as kit setup starts on:
+// Empty reports whether dir, the config folder, is as kit init starts on:
 // not there, or holding nothing but Finder's file.
 func Empty(dir string) (bool, error) {
 	entries, err := os.ReadDir(dir)
@@ -233,7 +233,7 @@ func (s *Setup) Begin(ctx context.Context) error {
 	if _, err := os.Stat(filepath.Join(s.Dirs.Config, config.File)); err == nil {
 		return fmt.Errorf("%s holds a config already, so kit looks after this Mac: kit status says how it stands", s.Dirs.Config)
 	}
-	return fmt.Errorf("%s is there, and isn't a config: move it aside, then run kit setup again", s.Dirs.Config)
+	return fmt.Errorf("%s is there, and isn't a config: move it aside, then run kit init again", s.Dirs.Config)
 }
 
 // carriesOn reports whether rec is setup's run part-way, for this one to
@@ -267,11 +267,11 @@ func (s *Setup) sameMac(rec record) error {
 	}
 	switch {
 	case g.Mac != "" && g.Mac != rec.Mac:
-		return fmt.Errorf("kit setup, part-way, named this Mac %s: run kit setup again without --mac, or with --mac %s", rec.Mac, rec.Mac)
+		return fmt.Errorf("kit init, part-way, named this Mac %s: run kit init again without --mac, or with --mac %s", rec.Mac, rec.Mac)
 	case g.From != "" && g.From != rec.From && rec.From == "":
-		return fmt.Errorf("kit setup, part-way, named this Mac %s, a copy of none of your Macs: run kit setup again without --from", rec.Mac)
+		return fmt.Errorf("kit init, part-way, named this Mac %s, a copy of none of your Macs: run kit init again without --from", rec.Mac)
 	case g.From != "" && g.From != rec.From:
-		return fmt.Errorf("kit setup, part-way, named this Mac %s, a copy of %s: run kit setup again without --from, or with --from %s", rec.Mac, rec.From, rec.From)
+		return fmt.Errorf("kit init, part-way, named this Mac %s, a copy of %s: run kit init again without --from, or with --from %s", rec.Mac, rec.From, rec.From)
 	}
 	return nil
 }

@@ -19,9 +19,9 @@ import (
 	"github.com/leeovery/kit/internal/setup"
 )
 
-// SetupFace is kit setup's face at a terminal, the boot's counterpart for a
+// SetupFace is kit init's face at a terminal, the boot's counterpart for a
 // Mac in use (kit-look, round 13), in kit's own look: the wordmark, with
-// setup, the Mac and when beside it; SETUP, a row a step; once that's
+// init, the Mac and when beside it; SETUP, a row a step; once that's
 // done, DECLARED, a row a part of the snapshot, with what it found as it's
 // found, then a row a question; once it's committed, the apps installed by
 // hand, where secrets go, and what carries on. What a step asks is asked
@@ -63,7 +63,7 @@ type SetupFace struct {
 	quit    chan struct{}
 }
 
-// NewSetupFace is kit setup's face at t: dark is whether its background is,
+// NewSetupFace is kit init's face at t: dark is whether its background is,
 // stop stops setup when esc is pressed, and mac names this Mac as it's
 // known.
 func NewSetupFace(t ask.Terminal, dark bool, now func() time.Time, stop func(), mac func() string) *SetupFace {
@@ -227,7 +227,7 @@ func (f *SetupFace) Leaves(width int) []string {
 // by hand and where secrets go. Each row a block of its own, to give way
 // as fit has it, a question's within height, when there's one.
 func (f *SetupFace) blocks(width, height int, live bool) []block {
-	out := []block{{state: look.Done, heading: true, lines: append([]string{""}, look.Head(look.Meta("setup", f.macName(), when(f.when))...)...)}}
+	out := []block{{state: look.Done, heading: true, lines: append([]string{""}, look.Head(look.Meta("init", f.macName(), when(f.when))...)...)}}
 	rows := func(rs ...look.Row) {
 		for _, r := range rs {
 			out = append(out, block{state: r.State, lines: look.Timeline("  ", width, r)})
@@ -608,7 +608,7 @@ func (f *SetupFace) Full(width, height int) []string {
 		return nil
 	}
 	centre := centred(width)
-	head := append(append([]string{""}, look.Head(look.Meta("setup", f.macName(), when(f.when))...)...), "")
+	head := append(append([]string{""}, look.Head(look.Meta("init", f.macName(), when(f.when))...)...), "")
 	var from int
 	var art, says []string
 	keys := []look.Key{{Key: "enter", Does: "with your phone instead"}}

@@ -15,7 +15,7 @@ kit prefs start-fresh
 kit prefs capture
 ```
 
-On a Mac you already use, `kit setup` asks whether to save them; a yes runs the first two
+On a Mac you already use, `kit init` asks whether to save them; a yes runs the first two
 commands for you. See [Your first kit-config](first-config.md).
 
 ## What happens

@@ -6,8 +6,8 @@ question. Start with the first group, then go to the page for the job in front o
 ## Start here
 
 - [A new Mac from one line](new-mac.md): what the boot does, and what waits for what.
-- [Install kit](../README.md): the install line, and a quick start.
-- [Your first kit-config](first-config.md): bring the Mac you use onto kit with `kit setup`.
+- [Install kit](../README.md): the prompt for your agent, and a quick start.
+- [Your first kit-config](first-config.md): bring the Mac you use onto kit with `kit init`.
 - [Glossary](glossary.md): the words kit uses, each defined once.
 
 ## What kit does for you

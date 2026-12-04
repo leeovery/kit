@@ -293,7 +293,7 @@ type DeviceCode struct {
 	Expires time.Time
 }
 
-// Finding is a part of what a step looks at, as it looks, as kit setup's
+// Finding is a part of what a step looks at, as it looks, as kit init's
 // snapshot looks at the Mac a kind at a time: waiting its turn, it says
 // nothing; being looked at, what's being done (Doing); once Found, how many
 // things it found (Count), by name when they have names of their own

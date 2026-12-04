@@ -125,7 +125,7 @@ it. `kit apply` installs it.
 
 ## A Mac you already use
 
-**Snapshot.** What `kit setup` declares of a Mac in use, in that Mac's own declarations file. It
+**Snapshot.** What `kit init` declares of a Mac in use, in that Mac's own declarations file. It
 holds the Mac as it stands:
 
 - everything installed and not yet declared, of each kind whose program is there;
@@ -138,7 +138,7 @@ offers to adopt it, and Homebrew takes the app over. A fork with the same name g
 
 ## A new Mac
 
-**The boot.** The one line you paste into Terminal on a new Mac. It runs `kit bootstrap`, which
+**The boot.** What the one line you paste into Terminal on a new Mac runs: `kit bootstrap`, which
 signs you in to GitHub, on your phone or in a browser, and asks which Mac this is. It installs Homebrew and the
 terminal `kit.toml` names, then kit-config and kit, and carries on with `kit apply` in that
 terminal.

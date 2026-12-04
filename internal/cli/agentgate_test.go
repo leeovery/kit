@@ -21,7 +21,8 @@ import (
 )
 
 // guideTexts are what kit agent prints: the guide, as it prints it, and
-// each topic, by the command that prints it.
+// each topic; and the guide kit setup prints; each by the command that
+// prints it.
 func guideTexts(t *testing.T) map[string]string {
 	t.Helper()
 	w := newWorld(t, nil)
@@ -34,6 +35,7 @@ func guideTexts(t *testing.T) map[string]string {
 	for _, topic := range guide.Topics {
 		texts["kit agent "+topic.Name] = topic.Text()
 	}
+	texts["kit setup"] = guide.Setup()
 	return texts
 }
 

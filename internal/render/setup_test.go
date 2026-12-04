@@ -21,7 +21,7 @@ import (
 	"github.com/leeovery/kit/internal/snapshot"
 )
 
-// setupFace is kit setup's face, not yet shown, given events, stopping
+// setupFace is kit init's face, not yet shown, given events, stopping
 // with stop.
 func setupFace(stop func(), events ...event.Event) *render.SetupFace {
 	f := render.NewSetupFace(ask.Terminal{Out: io.Discard}, true, func() time.Time { return rendertest.At }, stop, func() string { return "laptop" })
@@ -358,8 +358,8 @@ func TestSetupScreenFindsAndCommits(t *testing.T) {
 		t.Errorf("committing, drew\n%s", view)
 	}
 	f.Emit(event.StepFinished{Time: rendertest.At, Step: setup.CommitStep, Result: check.Result{State: check.Attention,
-		Summary: "370 declared · committed, not pushed: the remote end hung up; kit setup again carries on"}})
-	want = "▲ kit-config  370 declared · committed, not pushed\n  │ → the remote end hung up; kit setup again carries on\n"
+		Summary: "370 declared · committed, not pushed: the remote end hung up; kit init again carries on"}})
+	want = "▲ kit-config  370 declared · committed, not pushed\n  │ → the remote end hung up; kit init again carries on\n"
 	if view := viewed(f, 80, 40); !strings.Contains(view, want) {
 		t.Errorf("the push failing, drew\n%s\nwant it to hold\n%s", view, want)
 	}
@@ -371,7 +371,7 @@ func TestSetupScreenFindsAndCommits(t *testing.T) {
 func TestSetupScreenRowsNeverBreak(t *testing.T) {
 	f := setupFace(nil, started(setup.SnapshotStep)...)
 	f.Emit(event.Finding{Step: setup.SnapshotStep, Part: "Features", Found: true, Err: "Remote Login: launchctl: exit 1\nFile Sharing: launchctl: exit 1"})
-	f.Emit(event.StepFinished{Time: rendertest.At, Step: setup.SnapshotStep, Result: check.Result{State: check.Failed, Reason: "snapshot: brew: exit 1\nError: something broke: run kit setup again"}})
+	f.Emit(event.StepFinished{Time: rendertest.At, Step: setup.SnapshotStep, Result: check.Result{State: check.Failed, Reason: "snapshot: brew: exit 1\nError: something broke: run kit init again"}})
 	view := f.View(80, 40)
 	for _, l := range view {
 		if strings.ContainsAny(l, "\n\r") {
@@ -431,7 +431,7 @@ func TestSetupScreenStoppedRows(t *testing.T) {
 // of secrets, whatever their steps say: that's said once it's committed.
 func TestSetupScreenSaysTheRestOnceCommitted(t *testing.T) {
 	f := setupFace(nil, started(setup.ConfigStep)...)
-	f.Emit(event.StepFinished{Time: rendertest.At, Step: setup.ConfigStep, Result: check.Result{State: check.Failed, Reason: "clone someone/kit-config: exit 128: run kit setup again"}})
+	f.Emit(event.StepFinished{Time: rendertest.At, Step: setup.ConfigStep, Result: check.Result{State: check.Failed, Reason: "clone someone/kit-config: exit 128: run kit init again"}})
 	f.Emit(event.StepFinished{Time: rendertest.At, Step: setup.CommitStep, Result: check.Result{State: check.Deferred, Reason: "needs kit-config"}})
 	f.Emit(event.StepFinished{Time: rendertest.At, Step: setup.ByHandStep, Result: check.Result{State: check.OK, Summary: "2, which kit doesn't look after: install them", Items: []check.Item{{Name: "Sketchpad"}, {Name: "Tally"}}}})
 	f.Emit(event.StepFinished{Time: rendertest.At, Step: setup.SecretsStep, Result: check.Result{State: check.OK, Summary: "kit keeps secrets in a store, never in kit-config: kit secret add"}})

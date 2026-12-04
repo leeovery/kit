@@ -126,7 +126,7 @@ func (w *world) clones(t *testing.T, repo string, files map[string]string) {
 	})
 }
 
-// setupDocument is kit setup --json's document, as an agent reads it.
+// setupDocument is kit init --json's document, as an agent reads it.
 type setupDocument struct {
 	Machine string `json:"machine"`
 	Steps   []struct {
@@ -159,7 +159,7 @@ func readSetup(t *testing.T, out string) setupDocument {
 	t.Helper()
 	var doc setupDocument
 	if err := json.Unmarshal([]byte(out), &doc); err != nil {
-		t.Fatalf("kit setup --json printed %q: %v", out, err)
+		t.Fatalf("kit init --json printed %q: %v", out, err)
 	}
 	return doc
 }
@@ -167,9 +167,9 @@ func readSetup(t *testing.T, out string) setupDocument {
 // A Mac kit looks after already is refused: setup is for one it doesn't.
 func TestSetupRefusesAMacKitLooksAfter(t *testing.T) {
 	w := laptopWorld(t)
-	_, errOut, code := w.run(t, "setup")
+	_, errOut, code := w.run(t, "init")
 	if code != 2 || !strings.Contains(errOut, "holds a config already, so kit looks after this Mac: kit status says how it stands") {
-		t.Errorf("kit setup on a Mac kit looks after printed %q, exit %d", errOut, code)
+		t.Errorf("kit init on a Mac kit looks after printed %q, exit %d", errOut, code)
 	}
 }
 
@@ -184,7 +184,7 @@ func TestSetupWithoutATerminal(t *testing.T) {
 	w := inUse(t, map[string]bool{})
 	w.creates(t)
 
-	out, errOut, code := w.run(t, "setup", "--json", "--create", "kit-config", "--mac", "laptop")
+	out, errOut, code := w.run(t, "init", "--json", "--create", "kit-config", "--mac", "laptop")
 	doc := readSetup(t, out)
 	stood := doc.stood()
 	for _, want := range []string{
@@ -199,11 +199,11 @@ func TestSetupWithoutATerminal(t *testing.T) {
 		"commit deferred needs Your data, Apps' settings",
 	} {
 		if !slices.ContainsFunc(stood, func(s string) bool { return strings.HasPrefix(s, want) }) {
-			t.Errorf("kit setup --json, flags wanting, stood\n%s\nwant it to hold %q", strings.Join(stood, "\n"), want)
+			t.Errorf("kit init --json, flags wanting, stood\n%s\nwant it to hold %q", strings.Join(stood, "\n"), want)
 		}
 	}
 	if code != 2 || !strings.Contains(errOut, "kit: no terminal to ask at: answer with --restore <path>") {
-		t.Errorf("flags wanting, kit setup said %q, exit %d", errOut, code)
+		t.Errorf("flags wanting, kit init said %q, exit %d", errOut, code)
 	}
 	if got := w.read(t, filepath.Join(".config", "kit", "kit.toml")); got != "format = 1\nminimum_kit = \"0.1.0\"\nprimary = \"laptop\"\n\n[macs.laptop]\ndescription = \"MacBook Pro\"\n" {
 		t.Errorf("kit.toml =\n%s", got)
@@ -213,10 +213,10 @@ func TestSetupWithoutATerminal(t *testing.T) {
 	}
 
 	w.expectCommit(t, commit{
-		message: "kit setup (laptop): this Mac as it is", paths: []string{"kit.toml", "laptop"},
+		message: "kit init (laptop): this Mac as it is", paths: []string{"kit.toml", "laptop"},
 		files: []string{"kit.toml", "laptop/declarations"}, status: "?? kit.toml\x00?? laptop/declarations\x00",
 	})
-	out, errOut, code = w.run(t, "setup", "--json", "--restore", "~/Code", "--prefs", "--no-apply")
+	out, errOut, code = w.run(t, "init", "--json", "--restore", "~/Code", "--prefs", "--no-apply")
 	stood = readSetup(t, out).stood()
 	for _, want := range []string{
 		"kit-config ok someone/kit-config · new, private",
@@ -227,11 +227,11 @@ func TestSetupWithoutATerminal(t *testing.T) {
 		"secrets ok kit keeps secrets in a store, never in kit-config: kit secret add",
 	} {
 		if !slices.ContainsFunc(stood, func(s string) bool { return strings.HasPrefix(s, want) }) {
-			t.Errorf("kit setup --json, run again, stood\n%s\nwant it to hold %q", strings.Join(stood, "\n"), want)
+			t.Errorf("kit init --json, run again, stood\n%s\nwant it to hold %q", strings.Join(stood, "\n"), want)
 		}
 	}
 	if code != 0 || errOut != "" {
-		t.Errorf("run again, kit setup said %q, exit %d", errOut, code)
+		t.Errorf("run again, kit init said %q, exit %d", errOut, code)
 	}
 	want := "[features]\nprefs\n\n[git config]\nuser.name \"Some One\"\n\n[macos settings]\n\n[github extensions]\n\n[restore]\n~/Code\n"
 	if got := w.read(t, filepath.Join(".config", "kit", "laptop", "declarations")); got != want {
@@ -242,8 +242,8 @@ func TestSetupWithoutATerminal(t *testing.T) {
 			t.Errorf("ran %s", call)
 		}
 	}
-	if _, _, code := w.run(t, "setup"); code != 2 {
-		t.Errorf("once done, kit setup exits %d; want it refused, kit looking after this Mac", code)
+	if _, _, code := w.run(t, "init"); code != 2 {
+		t.Errorf("once done, kit init exits %d; want it refused, kit looking after this Mac", code)
 	}
 }
 
@@ -266,7 +266,7 @@ func withHandApps(t *testing.T) *world {
 	w.installApp(t, "Tally", "com.example.tally")
 	w.installApp(t, "Kubius", "com.example.kubius")
 	w.expectCommit(t, commit{
-		message: "kit setup (laptop): this Mac as it is", paths: []string{"kit.toml", "laptop"},
+		message: "kit init (laptop): this Mac as it is", paths: []string{"kit.toml", "laptop"},
 		files: []string{"kit.toml", "laptop/declarations"}, status: "?? kit.toml\x00?? laptop/declarations\x00",
 	})
 	return w
@@ -279,20 +279,20 @@ func withHandApps(t *testing.T) *world {
 // what's left.
 func TestSetupAdoptsAsItsFlagsSay(t *testing.T) {
 	w := withHandApps(t)
-	base := []string{"setup", "--create", "kit-config", "--mac", "laptop", "--no-restore", "--no-prefs", "--no-link", "--no-apply"}
+	base := []string{"init", "--create", "kit-config", "--mac", "laptop", "--no-restore", "--no-prefs", "--no-link", "--no-apply"}
 	_, errOut, code := w.run(t, base...)
 	if want := "answer with --adopt <cask> for each app installed by hand that Homebrew takes over, so a new Mac gets it (editor for Editor, tally for Tally, all suggested), or --no-adopt leaves them as they are, for good"; code != 2 || !strings.Contains(errOut, want) {
-		t.Errorf("unanswered, kit setup said %q, exit %d; want it to name %q", errOut, code, want)
+		t.Errorf("unanswered, kit init said %q, exit %d; want it to name %q", errOut, code, want)
 	}
 
 	out, errOut, code := w.run(t, append(base, "--adopt", "tally")...)
 	for _, want := range []string{"adopt ok 1 app · kit apply takes it over\n", "commit ok 3 declared · committed and pushed", "by-hand ok 2, which kit doesn't look after", "by-hand installed by hand Editor (kit cask add editor), Kubius\n"} {
 		if !strings.Contains(out, want) {
-			t.Errorf("kit setup --adopt tally printed\n%s%s\nwant it to hold %q", out, errOut, want)
+			t.Errorf("kit init --adopt tally printed\n%s%s\nwant it to hold %q", out, errOut, want)
 		}
 	}
 	if code != 0 {
-		t.Errorf("kit setup --adopt tally exited %d", code)
+		t.Errorf("kit init --adopt tally exited %d", code)
 	}
 	if got := w.readSection(t, "laptop", "homebrew casks"); got != "ghostty\ntally\n" {
 		t.Errorf("laptop's casks = %q, want ghostty and tally", got)
@@ -310,17 +310,17 @@ func TestSetupThenApplies(t *testing.T) {
 	healthyMac(w)
 	w.private()
 	w.expectCommit(t, commit{
-		message: "kit setup (laptop): this Mac as it is", paths: []string{"kit.toml", "laptop"},
+		message: "kit init (laptop): this Mac as it is", paths: []string{"kit.toml", "laptop"},
 		files: []string{"kit.toml", "laptop/declarations"}, status: "?? kit.toml\x00?? laptop/declarations\x00",
 	})
-	out, errOut, code := w.run(t, "setup", "--create", "kit-config", "--mac", "laptop", "--no-restore", "--no-prefs")
-	for _, want := range []string{"kit setup · MacBook Pro\n", "commit ok 1 declared · committed and pushed kit.toml and laptop/\n", "kit apply · laptop\n", "git-config ok 1 declared, all set\n"} {
+	out, errOut, code := w.run(t, "init", "--create", "kit-config", "--mac", "laptop", "--no-restore", "--no-prefs")
+	for _, want := range []string{"kit init · MacBook Pro\n", "commit ok 1 declared · committed and pushed kit.toml and laptop/\n", "kit apply · laptop\n", "git-config ok 1 declared, all set\n"} {
 		if !strings.Contains(out, want) {
-			t.Errorf("kit setup printed\n%s%s\nwant it to hold %q", out, errOut, want)
+			t.Errorf("kit init printed\n%s%s\nwant it to hold %q", out, errOut, want)
 		}
 	}
 	if code != 0 {
-		t.Errorf("kit setup exited %d", code)
+		t.Errorf("kit init exited %d", code)
 	}
 }
 
@@ -336,26 +336,26 @@ func TestSetupCarriesOnFromAPushThatFailed(t *testing.T) {
 	git := func(args ...string) []string { return append([]string{"-C", dir}, args...) }
 	paths := []string{"kit.toml", "laptop"}
 	w.expectCommit(t, commit{
-		message: "kit setup (laptop): this Mac as it is", paths: paths,
+		message: "kit init (laptop): this Mac as it is", paths: paths,
 		files: []string{"kit.toml", "laptop/declarations"}, status: "?? kit.toml\x00?? laptop/declarations\x00",
 	})
 	w.fake.On("git", git("rev-parse", "--verify", "--quiet", "refs/remotes/origin/main")...).Exits(1)
 	w.fake.On("git", git("fetch", "--prune", "--quiet", "origin")...).Exits(128).PrintsToStderr("fatal: couldn't find remote ref refs/heads/main\n")
 	w.fake.On("git", git("update-ref", "-d", "refs/remotes/origin/main")...)
 	w.fake.On("git", git("push", "--quiet", "origin", "HEAD:refs/heads/main")...).Exits(128).PrintsToStderr("fatal: the remote end hung up unexpectedly\n").Then()
-	flags := []string{"setup", "--json", "--create", "kit-config", "--mac", "laptop", "--restore", "~/Code", "--prefs", "--no-apply"}
+	flags := []string{"init", "--json", "--create", "kit-config", "--mac", "laptop", "--restore", "~/Code", "--prefs", "--no-apply"}
 	prefsRecord := filepath.Join(".local", "state", "kit", "prefs.json")
 
 	out, _, code := w.run(t, flags...)
 	stood := readSetup(t, out).stood()
 	if want := "commit attention 1 declared · committed, not pushed: couldn't push: "; !slices.ContainsFunc(stood, func(s string) bool { return strings.HasPrefix(s, want) }) || code != 1 {
-		t.Errorf("the push failing, kit setup stood\n%s\nexit %d; want it to hold %q", strings.Join(stood, "\n"), code, want)
+		t.Errorf("the push failing, kit init stood\n%s\nexit %d; want it to hold %q", strings.Join(stood, "\n"), code, want)
 	}
-	if carryOn := "; kit setup again carries on; never delete ~/.config/kit part-way, as files are moved into it and linked back"; !slices.ContainsFunc(stood, func(s string) bool { return strings.HasSuffix(s, carryOn) }) {
-		t.Errorf("the push failing, kit setup stood\n%s\nwant the commit's row to end %q", strings.Join(stood, "\n"), carryOn)
+	if carryOn := "; kit init again carries on; never delete ~/.config/kit part-way, as files are moved into it and linked back"; !slices.ContainsFunc(stood, func(s string) bool { return strings.HasSuffix(s, carryOn) }) {
+		t.Errorf("the push failing, kit init stood\n%s\nwant the commit's row to end %q", strings.Join(stood, "\n"), carryOn)
 	}
 	for _, s := range readSetup(t, out).Steps {
-		if s.ID == "commit" && (strings.Join(s.Parts, "; ") != s.Summary || len(s.Parts) < 3 || !strings.HasPrefix(s.Parts[0], "1 declared · ") || s.Parts[len(s.Parts)-2] != "kit setup again carries on") {
+		if s.ID == "commit" && (strings.Join(s.Parts, "; ") != s.Summary || len(s.Parts) < 3 || !strings.HasPrefix(s.Parts[0], "1 declared · ") || s.Parts[len(s.Parts)-2] != "kit init again carries on") {
 			t.Errorf("the commit's parts are %q; want them to say its summary, %q, a part each", s.Parts, s.Summary)
 		}
 	}
@@ -371,13 +371,13 @@ func TestSetupCarriesOnFromAPushThatFailed(t *testing.T) {
 	out, _, code = w.run(t, flags...)
 	stood = readSetup(t, out).stood()
 	if want := "commit attention 0 declared · nothing changed; couldn't tell what's waiting to be pushed: "; !slices.ContainsFunc(stood, func(s string) bool { return strings.HasPrefix(s, want) }) || code != 1 {
-		t.Errorf("what's waiting not told, kit setup stood\n%s\nexit %d; want it to hold %q, setup not done", strings.Join(stood, "\n"), code, want)
+		t.Errorf("what's waiting not told, kit init stood\n%s\nexit %d; want it to hold %q, setup not done", strings.Join(stood, "\n"), code, want)
 	}
 	out, errOut, code := w.run(t, flags...)
 	doc := readSetup(t, out)
 	stood = doc.stood()
 	if want := "commit ok 0 declared · nothing changed; pushed 1 commit waiting"; !slices.Contains(stood, want) || code != 0 {
-		t.Errorf("run again, kit setup stood\n%s\nsaid %q, exit %d; want it to hold %q", strings.Join(stood, "\n"), errOut, code, want)
+		t.Errorf("run again, kit init stood\n%s\nsaid %q, exit %d; want it to hold %q", strings.Join(stood, "\n"), errOut, code, want)
 	}
 	for _, s := range doc.Steps {
 		if s.ID == "commit" && len(s.Items) > 0 {
@@ -391,8 +391,8 @@ func TestSetupCarriesOnFromAPushThatFailed(t *testing.T) {
 	if got := w.read(t, prefsRecord); got != capturing {
 		t.Errorf("prefs.json says\n%s\nwant capture left as it was", got)
 	}
-	if _, _, code := w.run(t, "setup"); code != 2 {
-		t.Errorf("once pushed, kit setup exits %d; want it refused, kit looking after this Mac", code)
+	if _, _, code := w.run(t, "init"); code != 2 {
+		t.Errorf("once pushed, kit init exits %d; want it refused, kit looking after this Mac", code)
 	}
 }
 
@@ -400,9 +400,9 @@ func TestSetupCarriesOnFromAPushThatFailed(t *testing.T) {
 // leaves setup part-way: a run again links nothing twice, commits what the
 // first run made, and ends as a setup whose commit never failed.
 func TestSetupCarriesOnFromACommitThatFailed(t *testing.T) {
-	flags := []string{"setup", "--json", "--create", "kit-config", "--mac", "laptop", "--no-restore", "--no-prefs", "--link", "~/.zshrc", "--no-apply"}
+	flags := []string{"init", "--json", "--create", "kit-config", "--mac", "laptop", "--no-restore", "--no-prefs", "--link", "~/.zshrc", "--no-apply"}
 	made := commit{
-		message: "kit setup (laptop): this Mac as it is", paths: []string{"kit.toml", "laptop"},
+		message: "kit init (laptop): this Mac as it is", paths: []string{"kit.toml", "laptop"},
 		files:  []string{"kit.toml", "laptop/declarations", "laptop/home/.zshrc"},
 		status: "?? kit.toml\x00?? laptop/declarations\x00?? laptop/home/.zshrc\x00",
 	}
@@ -417,7 +417,7 @@ func TestSetupCarriesOnFromACommitThatFailed(t *testing.T) {
 	unbroken := mac(t)
 	unbroken.expectCommit(t, made)
 	if _, errOut, code := unbroken.run(t, flags...); code != 0 {
-		t.Fatalf("unbroken, kit setup said %q, exit %d", errOut, code)
+		t.Fatalf("unbroken, kit init said %q, exit %d", errOut, code)
 	}
 
 	w := mac(t)
@@ -427,14 +427,14 @@ func TestSetupCarriesOnFromACommitThatFailed(t *testing.T) {
 	out, _, code := w.run(t, flags...)
 	stood := readSetup(t, out).stood()
 	if want := "commit failed couldn't commit kit.toml and laptop/: "; !slices.ContainsFunc(stood, func(s string) bool { return strings.HasPrefix(s, want) }) || code != 1 {
-		t.Fatalf("the commit failing, kit setup stood\n%s\nexit %d; want it to hold %q", strings.Join(stood, "\n"), code, want)
+		t.Fatalf("the commit failing, kit init stood\n%s\nexit %d; want it to hold %q", strings.Join(stood, "\n"), code, want)
 	}
 	w.keeps("laptop/home/.zshrc")
 	w.expectCommit(t, made)
 	out, errOut, code := w.run(t, flags...)
 	doc := readSetup(t, out)
 	if code != 0 {
-		t.Errorf("run again, kit setup stood\n%s\nsaid %q, exit %d", strings.Join(doc.stood(), "\n"), errOut, code)
+		t.Errorf("run again, kit init stood\n%s\nsaid %q, exit %d", strings.Join(doc.stood(), "\n"), errOut, code)
 	}
 	for _, s := range doc.Steps {
 		if s.ID == "commit" && len(s.Items) > 0 {
@@ -467,12 +467,12 @@ func TestSetupSnapshotReadsWithTheMacsPathFirst(t *testing.T) {
 		"shared/declarations": "[paths]\n~/homebrew/bin\n",
 	})
 	w.expectCommit(t, commit{
-		message: "kit setup (laptop): this Mac as it is", paths: []string{"kit.toml", "laptop"},
+		message: "kit init (laptop): this Mac as it is", paths: []string{"kit.toml", "laptop"},
 		files: []string{"laptop/declarations"}, status: " M laptop/declarations\x00",
 	})
-	out, errOut, code := w.run(t, "setup", "--json", "--join", "someone/kit-config", "--mac", "laptop", "--no-restore", "--no-prefs", "--no-link", "--no-apply")
+	out, errOut, code := w.run(t, "init", "--json", "--join", "someone/kit-config", "--mac", "laptop", "--no-restore", "--no-prefs", "--no-link", "--no-apply")
 	if code != 0 {
-		t.Fatalf("kit setup printed\n%s%s\nexit %d", out, errOut, code)
+		t.Fatalf("kit init printed\n%s%s\nexit %d", out, errOut, code)
 	}
 	bin, homebrew := filepath.Join(w.home, "bin"), filepath.Join(w.home, "homebrew", "bin")
 	system := []string{"/opt/homebrew/bin", "/opt/homebrew/sbin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"}
@@ -481,7 +481,7 @@ func TestSetupSnapshotReadsWithTheMacsPathFirst(t *testing.T) {
 		slices.Concat([]string{bin, "/usr/local/bin", homebrew}, system),
 	} {
 		if !slices.ContainsFunc(w.paths, func(p []string) bool { return slices.Equal(p, want) }) {
-			t.Errorf("kit setup made %d runners, none on %q", len(w.paths), want)
+			t.Errorf("kit init made %d runners, none on %q", len(w.paths), want)
 		}
 	}
 }

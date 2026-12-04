@@ -86,7 +86,7 @@ type Deps struct {
 	// Shell has kit become the person's login shell, as a terminal starts
 	// it: it replaces this process, and returns only when it can't.
 	Shell func() error
-	// GitHub is GitHub's site and API, as the boot and kit setup sign in and
+	// GitHub is GitHub's site and API, as the boot and kit init sign in and
 	// read repositories through them.
 	GitHub func() boot.GitHub
 	// Self is the path kit runs from, as os.Executable finds it: the kit the
@@ -235,7 +235,7 @@ status is the report, every check.`,
 	_ = flags.MarkHidden(underHome)
 	root.Flags().BoolVarP(&a.version, "version", "v", false, "version for kit")
 	root.AddGroup(groups...)
-	for _, cmd := range []*cobra.Command{newStatusCommand(a), newApplyCommand(a), newReconcileCommand(a), newNightlyCommand(a), newListCommand(a), newWhyCommand(a), newLogCommand(a), newMachineCommand(a), newTerminalCommand(a), newBootstrapCommand(a), newSetupCommand(a), newAgentCommand(a)} {
+	for _, cmd := range []*cobra.Command{newStatusCommand(a), newApplyCommand(a), newReconcileCommand(a), newNightlyCommand(a), newListCommand(a), newWhyCommand(a), newLogCommand(a), newMachineCommand(a), newTerminalCommand(a), newBootstrapCommand(a), newInitCommand(a), newSetupCommand(a), newAgentCommand(a)} {
 		cmd.GroupID = groupMac
 		root.AddCommand(cmd)
 	}
@@ -344,7 +344,7 @@ func (a *app) dirs() (config.Dirs, error) {
 func (a *app) loadConfig(dirs config.Dirs) (*config.Config, error) {
 	cfg, err := config.Load(dirs.Config, kinds.Sections())
 	if errors.Is(err, config.ErrNoConfig) {
-		return nil, fmt.Errorf("%w: set this Mac up with kit setup, clone your config repository to %s, or point KIT_CONFIG at it", err, dirs.Config)
+		return nil, fmt.Errorf("%w: set this Mac up with kit init, clone your config repository to %s, or point KIT_CONFIG at it", err, dirs.Config)
 	}
 	if err != nil {
 		return nil, err

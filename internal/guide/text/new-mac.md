@@ -13,7 +13,7 @@ through Homebrew. It carries on in that terminal with the whole of
 `kit apply`, from Homebrew's kit; the download is removed.
 
 The config is the person's repository named kit-config, or the one
-`--config owner/name` names; the one-line install gives no flags. With
+`--config owner/name` names; the boot's line gives no flags. With
 neither, at a terminal, the boot asks in GitHub's row: one of their
 private repositories, picked from a list (never looked inside), one named
 as owner/name, or a new one created, private, kit-config suggested. One
@@ -24,7 +24,7 @@ that terminal) and the Mac's folder with an empty declarations file (no
 shared folder: kit makes it with the first `--shared`), commits them and
 pushes, only to a repository proven private. Without a terminal, the
 question of which is the config stops it, naming `--config`: a new config
-is made at a terminal, or with `kit setup` on a Mac in use.
+is made at a terminal, or with `kit init` on a Mac in use.
 An empty one named with `kit bootstrap --config` starts with no terminal,
 the boot staying in Terminal; `kit terminal <name>` names one after.
 

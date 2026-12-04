@@ -1,14 +1,14 @@
 # Built for agents: Claude sets up your Mac with you
 
 kit is agent-first. Claude or any other agent runs the same commands you do. Every command
-that checks or changes something answers in JSON with `--json`. Without a terminal, kit never
-waits on a question: it takes the safe answer, or fails and names the flag that gives one. `kit agent` gives an agent the rules
-for changing your Mac, so that each change lands on your next Mac too.
+that checks or changes something answers in JSON with `--json`. `kit setup` prints the guide an
+agent follows to set kit up on a Mac you use. `kit agent` prints the guide for changing your
+Mac, so that each change lands on your next Mac too.
 
 ## Try it
 
 ```bash
-# The guide for agents, this config's facts first
+# The guide to changing your Mac, facts first
 kit agent
 ```
 
@@ -49,6 +49,8 @@ kit reconcile brew:nosuch --snooze --json
 
 ## What happens
 
+- **Your agent sets kit up with you.** On a Mac you already use, `kit setup` tells the agent what
+  to check and what to ask you. The agent then runs `kit init` with your answers.
 - **An agent works through kit-config.** It installs with `kit brew add`, keeps a setting with
   `kit defaults add`, and adds a script with `kit step add`. Each one commits and pushes, so a
   new Mac gets it.
@@ -56,7 +58,7 @@ kit reconcile brew:nosuch --snooze --json
   input, and kit never prints one.
 - **Drift comes with its ids.** `kit reconcile --json` lists each item and the answers it takes,
   and the agent settles one by naming its id.
-- **The guide goes deeper on request.** `kit agent secrets`, `kit agent steps` and the other
+- **`kit agent` goes deeper on request.** `kit agent secrets`, `kit agent steps` and the other
   topics each cover one part, found by the start of the name.
 - **A new Mac stays in view.** `kit agent order <name>` says what a new Mac's run has done by
   the time a step runs, and what comes after it.
@@ -90,21 +92,24 @@ An agent can't do these, so it asks you:
 
 ## Good to know
 
-- **`kit agent` prints text,** at a terminal or not, and refuses `--json`. So do help and `kit`
-  alone.
+- **Without a terminal, kit never waits on a question.** It takes the safe answer, or fails and
+  names the flag that gives one.
+- **`kit setup` and `kit agent` print text,** at a terminal or not, and refuse `--json`. So do
+  help and `kit` alone.
 - **One document on standard output.** If something goes wrong after a command has printed its
   JSON, the error is a line on standard error.
-- **Removing undoes it on the Mac.** The guide tells an agent to ask you before it removes
+- **Removing undoes it on the Mac.** `kit agent` tells an agent to ask you before it removes
   anything.
 
 ## Reference
 
 | Command or flag | What it does |
 |---|---|
-| `kit agent` | The guide, this config's facts first |
+| `kit setup` | The guide to setting kit up on a Mac in use |
+| `kit agent` | The guide to changing your Mac, facts first |
 | `kit agent <topic>` | One topic, such as `secrets` |
 | `kit agent order <name>` | Where a step falls in a new Mac's run |
-| `--json` | One JSON document, but from `kit agent` and help |
+| `--json` | One JSON document, but from the guides and help |
 | `--plain` | Plain lines, no colour or animation |
 | `<command> --help` | What it needs and what it changes |
 

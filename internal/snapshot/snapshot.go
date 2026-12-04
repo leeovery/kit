@@ -1,9 +1,9 @@
 // Package snapshot takes a Mac in use as it stands into its own
-// declarations file, as kit setup brings it onto kit: every kind whose
+// declarations file, as kit init brings it onto kit: every kind whose
 // program is here, its things installed and not declared, as adopting each
 // declares it; the macOS settings set now, but macOS's own state; git's
 // settings; the features on, and the backup tools set up. It finds, too,
-// what kit setup's questions offer and never declares by itself: the home
+// what kit init's questions offer and never declares by itself: the home
 // folder's data folders, the shell's and tools' files to link, and the apps
 // installed by hand, which kit leaves to the person.
 package snapshot
@@ -40,7 +40,7 @@ type Mac struct {
 	Run  runner.Runner
 	Home string
 	// Beyond are folders off kit's PATH a kind's program Run doesn't find
-	// is looked for in, in order: the PATH kit setup was run with, then
+	// is looked for in, in order: the PATH kit init was run with, then
 	// Homebrew's and the system's. RunOn is Run with folders last in the
 	// Mac's [paths], as kit's later runs have them once they're declared;
 	// without it, nothing is looked for there.
@@ -83,7 +83,7 @@ type Look struct {
 }
 
 // FoldersLabel is the label of the home folder's folders, as Find tells
-// Looks of their sizing, and kit setup's question of them is titled, so
+// Looks of their sizing, and kit init's question of them is titled, so
 // its screen shows the sizing in the question's row.
 const FoldersLabel = "Your data"
 
@@ -103,7 +103,7 @@ func (m Mac) lookAt(label string, find func() Part) Part {
 }
 
 // Snapshot is what a snapshot of a Mac found: what it declares, a part
-// each, and what kit setup's questions offer.
+// each, and what kit init's questions offer.
 type Snapshot struct {
 	Parts []Part
 	// Folders are the home folder's own folders a new Mac would bring back

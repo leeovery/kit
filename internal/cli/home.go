@@ -73,9 +73,9 @@ func (a *app) home(cmd *cobra.Command) error {
 	return a.becomeSelf(append([]string{"--" + underHome}, strings.Fields(chosen)...))
 }
 
-// setupUnfinished is what bare kit says of this Mac while kit setup hasn't
+// setupUnfinished is what bare kit says of this Mac while kit init hasn't
 // finished, and what enter does: a run stopped part-way, as its record
-// says, carries on; with the config folder absent or empty, as kit setup
+// says, carries on; with the config folder absent or empty, as kit init
 // starts on, nothing's set up. "" once there's a config, for the menu.
 func (a *app) setupUnfinished() (says, does string) {
 	dirs, err := a.dirs()
@@ -83,16 +83,16 @@ func (a *app) setupUnfinished() (says, does string) {
 		return "", ""
 	}
 	if setup.PartWay(dirs.State) {
-		return "setup stopped part-way", "carries on"
+		return "kit init stopped part-way", "carries on"
 	}
 	if empty, err := setup.Empty(dirs.Config); err == nil && empty {
-		return "isn't set up with kit", "runs kit setup"
+		return "isn't set up with kit", "runs kit init"
 	}
 	return "", ""
 }
 
-// offerSetup is bare kit on a Mac kit setup hasn't finished: the wordmark,
-// then a line saying how it stands; enter has kit become kit setup, any
+// offerSetup is bare kit on a Mac kit init hasn't finished: the wordmark,
+// then a line saying how it stands; enter has kit become kit init, any
 // other key leaves.
 func (a *app) offerSetup(ctx context.Context, says, does string) error {
 	lines := append([]string{""}, look.Head(look.Muted(a.Now().Format("Mon 2 Jan · 15:04")))...)
@@ -101,5 +101,5 @@ func (a *app) offerSetup(ctx context.Context, says, does string) error {
 	if err != nil || !taken {
 		return err
 	}
-	return a.becomeSelf([]string{"setup"})
+	return a.becomeSelf([]string{"init"})
 }

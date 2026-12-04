@@ -328,7 +328,7 @@ func (m *mac) write(t *testing.T, name, content string) {
 	}
 }
 
-// setup is setup on the Mac, given answers, as a run of kit setup makes it:
+// setup is setup on the Mac, given answers, as a run of kit init makes it:
 // committing, it notes what's declared, and goes as the pushes say.
 func (m *mac) setup(given Answers) *Setup {
 	s := &Setup{
@@ -390,7 +390,7 @@ func (m *mac) declareCasks(casks []string) error {
 	return err
 }
 
-// runSetup runs setup on the Mac, given answers, as kit setup does, only
+// runSetup runs setup on the Mac, given answers, as kit init does, only
 // the steps named and what they need when any are: how each stood.
 func (m *mac) runSetup(t *testing.T, given Answers, only ...string) (*Setup, engine.Report) {
 	t.Helper()
@@ -565,7 +565,7 @@ func TestSetupJoinsAConfig(t *testing.T) {
 			[]string{"kit-config ok someone/kit-config · joined · has laptop and studio", "mac ok mini · new"},
 			joinedConfig[config.File] + "\n[macs.mini]\ndescription = \"MacBook Pro\"\nfrom = \"laptop\"\n", "[homebrew formulae]\njq\n", false},
 		{"a public repository", false, joinedConfig, Answers{Join: "someone/kit-config", Mac: "studio"},
-			[]string{"kit-config failed someone/kit-config is public on GitHub, and a config repository is always private: make it private, then run kit setup again", "mac deferred needs kit-config"}, "", "", true},
+			[]string{"kit-config failed someone/kit-config is public on GitHub, and a config repository is always private: make it private, then run kit init again", "mac deferred needs kit-config"}, "", "", true},
 		{"one it can't see", true, joinedConfig, Answers{Join: "other/kit-config", Mac: "studio"},
 			[]string{"kit-config failed other/kit-config isn't on GitHub, or this sign-in can't see it", "mac deferred needs kit-config"}, "", "", true},
 		{"one that's no config", true, notes, Answers{Join: "someone/kit-config", Mac: "studio"},
@@ -639,7 +639,7 @@ func TestSetupClonesAgainAClonesCutShort(t *testing.T) {
 		says  string
 	}{
 		{"cut short once", false, "kit-config ok someone/kit-config · joined · has laptop and studio"},
-		{"cut short twice", true, "kit-config failed someone/kit-config's clone, cloned again, hasn't the branches GitHub has: run kit setup again"},
+		{"cut short twice", true, "kit-config failed someone/kit-config's clone, cloned again, hasn't the branches GitHub has: run kit init again"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			m := newMac(t, nil)
@@ -819,7 +819,7 @@ func TestBegin(t *testing.T) {
 		{"an empty folder", []string{"."}, "", "", record{}, Answers{}, ""},
 		{"Finder's file alone", []string{".DS_Store"}, "", "", record{}, Answers{}, ""},
 		{"a config", []string{config.File}, "", "", record{}, Answers{}, "holds a config already, so kit looks after this Mac: kit status says how it stands"},
-		{"something else", []string{"notes.txt"}, "", "", record{}, Answers{}, "is there, and isn't a config: move it aside, then run kit setup again"},
+		{"something else", []string{"notes.txt"}, "", "", record{}, Answers{}, "is there, and isn't a config: move it aside, then run kit init again"},
 		{"setup's own, part-way", []string{config.File}, "https://github.com/someone/kit-config.git", "", partWay, Answers{}, ""},
 		{"setup's own, part-way, named", []string{config.File}, "git@github.com:someone/kit-config.git", "laptop", partWay, Answers{Join: "someone/kit-config", Mac: "laptop"}, ""},
 		{"setup's own, part-way, not cloned yet", nil, "", "", record{Repo: "someone/kit-config"}, Answers{}, ""},
@@ -924,16 +924,16 @@ func TestSetupRunAgainNamingAnother(t *testing.T) {
 		{"creating the one joined", first, false, Answers{Create: "kit-config"},
 			[]string{"kit-config ok someone/kit-config · joined · has laptop and studio", "mac ok studio"}, "someone/kit-config", "studio", "studio"},
 		{"joining another, its edits made", first, true, Answers{Join: "someone/dots"},
-			[]string{"kit-config failed kit setup, part-way, has someone/kit-config as kit-config, its edits made there, files moved into it and linked back: run kit setup again without --create or --join, or with --join someone/kit-config", "mac deferred needs kit-config"},
+			[]string{"kit-config failed kit init, part-way, has someone/kit-config as kit-config, its edits made there, files moved into it and linked back: run kit init again without --create or --join, or with --join someone/kit-config", "mac deferred needs kit-config"},
 			"someone/kit-config", "studio", "studio"},
 		{"naming another Mac", first, false, Answers{Mac: "laptop"},
-			[]string{"kit-config ok someone/kit-config · joined · has laptop and studio", "mac failed kit setup, part-way, named this Mac studio: run kit setup again without --mac, or with --mac studio"},
+			[]string{"kit-config ok someone/kit-config · joined · has laptop and studio", "mac failed kit init, part-way, named this Mac studio: run kit init again without --mac, or with --mac studio"},
 			"someone/kit-config", "studio", "studio"},
 		{"a copy of another Mac", Answers{Join: "someone/kit-config", Mac: "mini", From: "laptop"}, false, Answers{From: "studio"},
-			[]string{"kit-config ok someone/kit-config · joined · has laptop, mini and studio", "mac failed kit setup, part-way, named this Mac mini, a copy of laptop: run kit setup again without --from, or with --from laptop"},
+			[]string{"kit-config ok someone/kit-config · joined · has laptop, mini and studio", "mac failed kit init, part-way, named this Mac mini, a copy of laptop: run kit init again without --from, or with --from laptop"},
 			"someone/kit-config", "mini", "mini"},
 		{"a copy of a Mac, named as one of kit-config's", first, false, Answers{From: "laptop"},
-			[]string{"kit-config ok someone/kit-config · joined · has laptop and studio", "mac failed kit setup, part-way, named this Mac studio, a copy of none of your Macs: run kit setup again without --from"},
+			[]string{"kit-config ok someone/kit-config · joined · has laptop and studio", "mac failed kit init, part-way, named this Mac studio, a copy of none of your Macs: run kit init again without --from"},
 			"someone/kit-config", "studio", "studio"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -1078,7 +1078,7 @@ func TestTheSnapshotsQuestions(t *testing.T) {
 		{"apps, recorded", AdoptStep, func(r *record) { r.Adopt = &[]string{"editor"} }, false, Answers{}, false, nil, "ok 1 app · kit apply takes it over", ""},
 		{"apps, given anew", AdoptStep, func(r *record) { r.Adopt = &[]string{"editor"} }, false, Answers{Adopt: &[]string{}}, false, nil, "ok none", ""},
 		{"apps, given anew once the edits are made", AdoptStep, func(r *record) { r.Adopt, r.Declared = &[]string{"editor"}, true }, false, Answers{Adopt: &[]string{}}, false, nil,
-			"failed kit setup, part-way, has made its edits in kit-config, with Homebrew to take over 1 app: run kit setup again without --adopt or --no-adopt", ""},
+			"failed kit init, part-way, has made its edits in kit-config, with Homebrew to take over 1 app: run kit init again without --adopt or --no-adopt", ""},
 		{"to install, as given", InstallStep, nil, false, Answers{Apply: &yes}, false, nil, "ok with the rest", ""},
 		{"to install, asked", InstallStep, nil, false, Answers{}, true, []int{1}, "ok stopped here to look first: kit status, then kit apply",
 			"to-install: kit-config declares 1 thing this Mac hasn't\njq: Install them with the rest, Stop here to look first"},
@@ -1086,11 +1086,11 @@ func TestTheSnapshotsQuestions(t *testing.T) {
 			"failed no terminal to ask at: --apply installs what kit-config declares 1 thing this Mac hasn't (jq) with the rest, or --no-apply stops to look first", ""},
 		{"to install, given anew", InstallStep, func(r *record) { r.Apply = &no }, false, Answers{Apply: &yes}, false, nil, "ok with the rest", ""},
 		{"data, given anew once the edits are made", DataStep, func(r *record) { r.Restore, r.Declared = &[]string{}, true }, false, Answers{Restore: &code}, false, nil,
-			"failed kit setup, part-way, has made its edits in kit-config, your data none: run kit setup again without --restore or --no-restore", ""},
+			"failed kit init, part-way, has made its edits in kit-config, your data none: run kit init again without --restore or --no-restore", ""},
 		{"files, given anew once the edits are made", FilesStep, func(r *record) { r.Link, r.Declared = &[]string{"~/.zshrc"}, true }, false, Answers{Link: &[]string{}}, false, nil,
-			"failed kit setup, part-way, has made its edits in kit-config, linked files 1: run kit setup again without --link or --no-link", ""},
+			"failed kit init, part-way, has made its edits in kit-config, linked files 1: run kit init again without --link or --no-link", ""},
 		{"prefs, given anew once the edits are made", PrefsStep, func(r *record) { r.Prefs, r.Declared = &yes, true }, false, Answers{Prefs: &no}, false, nil,
-			"failed kit setup, part-way, has made its edits in kit-config, apps' settings every night: run kit setup again without --prefs or --no-prefs", ""},
+			"failed kit init, part-way, has made its edits in kit-config, apps' settings every night: run kit init again without --prefs or --no-prefs", ""},
 		{"prefs, given again as made", PrefsStep, func(r *record) { r.Prefs, r.Declared = &yes, true }, false, Answers{Prefs: &yes}, false, nil, "ok every night", ""},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -1174,7 +1174,7 @@ func (s *Setup) questionSteps() map[string]engine.Step {
 // said: the apps installed by hand, which kit leaves to the person, and
 // where secrets go.
 func TestSetupCommitsTheAnswersThenSays(t *testing.T) {
-	carryOn := "kit setup again carries on; never delete ~/.config/kit part-way, as files are moved into it and linked back"
+	carryOn := "kit init again carries on; never delete ~/.config/kit part-way, as files are moved into it and linked back"
 	for _, tt := range []struct {
 		name    string
 		private bool
@@ -1186,8 +1186,8 @@ func TestSetupCommitsTheAnswersThenSays(t *testing.T) {
 		{"pushed", true, "", check.OK, "ok committed and pushed", true},
 		{"not pushed", true, "", check.Attention, "attention committed, not pushed; " + carryOn, false},
 		{"not committed", true, "", check.Failed, "failed couldn't commit; " + carryOn, false},
-		{"public", false, "", check.OK, "failed someone/kit-config is public on GitHub, and kit-config is pushed only to a private repository: make it private, then run kit setup again", false},
-		{"pushed elsewhere, public", true, "git@github.com:someone/dots.git", check.OK, "failed someone/dots is public on GitHub, and kit-config is pushed only to a private repository: make it private, then run kit setup again", false},
+		{"public", false, "", check.OK, "failed someone/kit-config is public on GitHub, and kit-config is pushed only to a private repository: make it private, then run kit init again", false},
+		{"pushed elsewhere, public", true, "git@github.com:someone/dots.git", check.OK, "failed someone/dots is public on GitHub, and kit-config is pushed only to a private repository: make it private, then run kit init again", false},
 		{"pushed elsewhere, off GitHub", true, "https://gitlab.com/someone/kit-config.git", check.OK,
 			"failed can't prove https://gitlab.com/someone/kit-config.git private: kit proves private only a repository on github.com, at https://github.com/<owner>/<name>, git@github.com:<owner>/<name> or ssh://git@github.com/<owner>/<name>: kit-config is pushed only to a repository kit can prove private", false},
 	} {
