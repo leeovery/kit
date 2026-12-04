@@ -221,14 +221,21 @@ func TestTimeMachineExcludes(t *testing.T) {
 	fake.On("tmutil", "addexclusion", "/Users/someone/one")
 	fake.On("sudo", "-n", "tmutil", "addexclusion", "-p", "/Applications")
 	fake.On("sudo", "-n", "tmutil", "removeexclusion", "-p", "/Users/someone/Movies")
+	fake.On("tmutil", "removeexclusion", "/Users/someone/two")
 	if err := ex.Exclude(t.Context(), fake, "/Users/someone/one", false); err != nil {
 		t.Errorf("Exclude() where it is = %v", err)
 	}
 	if err := ex.Exclude(t.Context(), fake, "/Applications", true); err != nil {
 		t.Errorf("Exclude() fixed = %v", err)
 	}
-	if err := ex.Include(t.Context(), fake, "/Users/someone/Movies"); err != nil {
-		t.Errorf("Include() = %v", err)
+	if err := ex.Include(t.Context(), fake, "/Users/someone/Movies", true); err != nil {
+		t.Errorf("Include() fixed = %v", err)
+	}
+	if err := ex.Include(t.Context(), fake, "/Users/someone/two", false); err != nil {
+		t.Errorf("Include() where it is = %v", err)
+	}
+	if calls := fake.Calls(); !slices.Contains(calls, "tmutil removeexclusion /Users/someone/two") {
+		t.Errorf("ran %q; want two's mark taken off where it is, with no sudo", calls)
 	}
 	// Never set up, Time Machine has no settings, so no exclusions yet; its
 	// settings unread otherwise, it can't say.
@@ -266,7 +273,10 @@ func TestTimeMachineRefusesWithoutFullDiskAccess(t *testing.T) {
 	here := func(ctx context.Context, run runner.Runner) error {
 		return ex.Exclude(ctx, run, "/Applications", false)
 	}
-	include := func(ctx context.Context, run runner.Runner) error { return ex.Include(ctx, run, "/Applications") }
+	include := func(ctx context.Context, run runner.Runner) error { return ex.Include(ctx, run, "/Applications", true) }
+	includeHere := func(ctx context.Context, run runner.Runner) error {
+		return ex.Include(ctx, run, "/Applications", false)
+	}
 	for _, tt := range []struct {
 		name   string
 		do     func(context.Context, runner.Runner) error
@@ -277,6 +287,7 @@ func TestTimeMachineRefusesWithoutFullDiskAccess(t *testing.T) {
 		{"fixed, refused", fixed, 80, noAccess("addexclusion"), true},
 		{"where it is, refused", here, 80, noAccess("addexclusion"), true},
 		{"included, refused", include, 80, noAccess("removeexclusion"), true},
+		{"included where it is, refused", includeHere, 80, noAccess("removeexclusion"), true},
 		{"another failure", here, 1, "tmutil: something else went wrong\n", false},
 		{"another exit", here, 1, noAccess("addexclusion"), false},
 	} {
@@ -285,6 +296,7 @@ func TestTimeMachineRefusesWithoutFullDiskAccess(t *testing.T) {
 			fake.On("sudo", "-n", "tmutil", "addexclusion", "-p", "/Applications").Exits(tt.exit).PrintsToStderr(tt.stderr)
 			fake.On("sudo", "-n", "tmutil", "removeexclusion", "-p", "/Applications").Exits(tt.exit).PrintsToStderr(tt.stderr)
 			fake.On("tmutil", "addexclusion", "/Applications").Exits(tt.exit).PrintsToStderr(tt.stderr)
+			fake.On("tmutil", "removeexclusion", "/Applications").Exits(tt.exit).PrintsToStderr(tt.stderr)
 			err := tt.do(t.Context(), fake)
 			exit, kept := errors.AsType[*runner.ExitError](err)
 			if errors.Is(err, tool.ErrNoFullDiskAccess) != tt.access || !kept || exit.FullStderr != tt.stderr {
