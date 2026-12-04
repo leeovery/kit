@@ -258,21 +258,8 @@ func (x *Exclusions) Remove(ctx context.Context, names []string) error {
 	if err := x.held(ctx); err != nil {
 		return err
 	}
-	var errs []error
-	// fixed is each excluder's fixed exclusions, nil for one that couldn't
-	// say, which is left.
-	fixed := make([][]string, len(x.excluders))
-	for i, ex := range x.excluders {
-		kept, err := ex.Excluded(ctx, x.run, nil)
-		if err != nil {
-			errs = append(errs, err)
-			continue
-		}
-		fixed[i] = append([]string{}, kept...)
-	}
-	paths, unread := x.paths(names, func(full string) bool {
-		return slices.ContainsFunc(fixed, func(kept []string) bool { return slices.Contains(kept, full) })
-	})
+	fixed, errs := x.fixedLists(ctx)
+	paths, unread := x.paths(names, keptFixed(fixed))
 	errs = append(errs, unread...)
 	var here []string
 	for _, p := range paths {
@@ -324,9 +311,11 @@ func (x *Exclusions) paths(names []string, literal func(full string) bool) ([]pa
 	for _, name := range names {
 		full := tilde.Expand(x.home, name)
 		switch {
+		case literal != nil && literal(full):
+			fixed = append(fixed, path{name: name, full: full, fixed: true})
 		case x.matched[name]:
 			here = append(here, path{name: name, full: full})
-		case literal != nil && literal(full), !isGlob(name):
+		case !isGlob(name):
 			fixed = append(fixed, path{name: name, full: full, fixed: true})
 		default:
 			_, matches, err := x.glob(name)
@@ -337,6 +326,30 @@ func (x *Exclusions) paths(names []string, literal func(full string) bool) ([]pa
 		}
 	}
 	return slices.Concat(here, fixed), errs
+}
+
+// fixedLists are each excluder's fixed exclusions, nil for one that
+// couldn't say, and why each couldn't.
+func (x *Exclusions) fixedLists(ctx context.Context) ([][]string, []error) {
+	var errs []error
+	fixed := make([][]string, len(x.excluders))
+	for i, ex := range x.excluders {
+		kept, err := ex.Excluded(ctx, x.run, nil)
+		if err != nil {
+			errs = append(errs, err)
+			continue
+		}
+		fixed[i] = append([]string{}, kept...)
+	}
+	return fixed, errs
+}
+
+// keptFixed reports whether a full path is among fixed, any excluder's
+// fixed exclusions.
+func keptFixed(fixed [][]string) func(full string) bool {
+	return func(full string) bool {
+		return slices.ContainsFunc(fixed, func(kept []string) bool { return slices.Contains(kept, full) })
+	}
 }
 
 // SetAccess is how the kind finds out whether its changes are held for want
@@ -383,7 +396,12 @@ func named(name string, err error) error {
 // asAdmin reports whether keeping the path called name out needs an
 // administrator's password, for any excluder.
 func (x *Exclusions) asAdmin(name string) bool {
-	fixed := !x.matched[name] && !isGlob(name)
+	return x.needsAdmin(!x.matched[name] && !isGlob(name))
+}
+
+// needsAdmin reports whether keeping a path out, fixed or where it is,
+// needs an administrator's password, for any excluder.
+func (x *Exclusions) needsAdmin(fixed bool) bool {
 	return slices.ContainsFunc(x.excluders, func(ex tool.Excluder) bool { return ex.NeedsAdmin(fixed) })
 }
 
@@ -400,15 +418,23 @@ func (x *Exclusions) Unattended(names []string) []string {
 }
 
 // NeedsAdmin is those of names that need an administrator's password to
-// keep out: none while Full Disk Access holds them, as none will be kept
-// out.
+// keep out, or to stop keeping out: one a glob matches, or that reads as a
+// glob, needs it only while an excluder keeps it out fixed, which is looked
+// up only for such a name. None while Full Disk Access holds them, as none
+// will be changed.
 func (x *Exclusions) NeedsAdmin(ctx context.Context, names []string) ([]string, error) {
 	if !x.granted(ctx) {
 		return nil, nil
 	}
+	literal := func(string) bool { return false }
+	if x.needsAdmin(true) && slices.ContainsFunc(names, func(name string) bool { return !x.asAdmin(name) }) {
+		// Unread, a list asks for no password: Remove fails, saying why.
+		fixed, _ := x.fixedLists(ctx)
+		literal = keptFixed(fixed)
+	}
 	var out []string
 	for _, name := range names {
-		if x.asAdmin(name) {
+		if x.asAdmin(name) || literal(tilde.Expand(x.home, name)) {
 			out = append(out, name)
 		}
 	}

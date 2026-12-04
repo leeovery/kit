@@ -472,10 +472,44 @@ func TestExclusionsRemoveAFixedPathNamedLikeAGlob(t *testing.T) {
 	x := exclusion.New(fake, h, backup.Excluders([]string{timemachine.ID}))
 	fake.On("defaults", "export", timemachine.Prefs, "-").Prints("<plist><dict><key>SkipPaths</key><array><string>/Volumes/Backup [old]</string></array></dict></plist>")
 	fake.On("sudo", "-n", "tmutil", "removeexclusion", "-p", "/Volumes/Backup [old]")
+	if admin, err := x.NeedsAdmin(t.Context(), []string{"/Volumes/Backup [old]"}); len(admin) != 1 || err != nil {
+		t.Errorf("NeedsAdmin() = %q, %v; want the password asked for first", admin, err)
+	}
 	if err := x.Remove(t.Context(), []string{"/Volumes/Backup [old]"}); err != nil {
 		t.Fatal(err)
 	}
 	if got := ran(fake); got[len(got)-1] != "sudo -n tmutil removeexclusion -p /Volumes/Backup [old]" {
+		t.Errorf("ran %q; want it taken off fixed", got)
+	}
+}
+
+// A plain path declared and kept out fixed, which a glob declared matches
+// too, is taken off fixed, through sudo, the password asked for first: as
+// the glob's match alone, its fixed exclusion would stay.
+func TestExclusionsRemoveAFixedPathAGlobMatches(t *testing.T) {
+	h := t.TempDir()
+	plain := filepath.Join(h, "Code/a/node_modules")
+	if err := os.MkdirAll(plain, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	fake := runnertest.New(t)
+	x := exclusion.New(fake, h, backup.Excluders([]string{timemachine.ID}))
+	if _, err := x.Expand(config.List{Entries: []config.Entry{
+		{Name: "~/Code/*/node_modules", Scope: "shared", Line: 3},
+		{Name: "~/Code/a/node_modules", Scope: "shared", Line: 4},
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	fake.On("defaults", "export", timemachine.Prefs, "-").Prints("<plist><dict><key>SkipPaths</key><array><string>" + plain + "</string></array></dict></plist>")
+	fake.On("sudo", "-n", "tmutil", "removeexclusion", "-p", plain)
+	name := []string{"~/Code/a/node_modules"}
+	if admin, err := x.NeedsAdmin(t.Context(), name); !slices.Equal(admin, name) || err != nil {
+		t.Errorf("NeedsAdmin() = %q, %v; want the password asked for first", admin, err)
+	}
+	if err := x.Remove(t.Context(), name); err != nil {
+		t.Fatal(err)
+	}
+	if got := ran(fake); got[len(got)-1] != "sudo -n tmutil removeexclusion -p "+plain {
 		t.Errorf("ran %q; want it taken off fixed", got)
 	}
 }

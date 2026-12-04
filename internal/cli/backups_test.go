@@ -402,3 +402,23 @@ func TestBackupExclusionAddAndRemoveAGlob(t *testing.T) {
 		t.Errorf("ran %q, want %q: each match where it is, no sudo", did, want)
 	}
 }
+
+// kit backup-exclusion add, given a glob matching nothing yet, keeps nothing
+// out and declares it, so the hourly run keeps out what comes to match it:
+// no tmutil, no sudo.
+func TestBackupExclusionAddAGlobMatchingNothing(t *testing.T) {
+	const glob = "~/Code/*/.claude/worktrees"
+	w := laptopWorld(t)
+	w.writeSection(t, "laptop", "backups", "time-machine\n")
+	w.fake.On("defaults", "export", "/Library/Preferences/com.apple.TimeMachine", "-").Prints("<plist><dict><key>SkipPaths</key><array/></dict></plist>")
+	w.expectSync(t, []string{"shared/declarations"}, "kit backup-exclusion add "+glob+" (laptop)")
+	if out, errOut, code := w.run(t, "backup-exclusion", "add", glob, "--shared"); code != 0 || !strings.Contains(out, glob+" ok excluded; declared in shared\n") {
+		t.Fatalf("kit backup-exclusion add printed\n%s%s exit %d", out, errOut, code)
+	}
+	if got := w.readSection(t, "shared", "backup exclusions"); got != glob+"\n" {
+		t.Errorf("shared [backup exclusions] = %q, want the glob", got)
+	}
+	if calls := w.fake.Calls(); slices.ContainsFunc(calls, func(c string) bool { return strings.HasPrefix(c, "tmutil") || strings.HasPrefix(c, "sudo") }) {
+		t.Errorf("ran %q; want no tmutil and no sudo", calls)
+	}
+}
