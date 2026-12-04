@@ -56,7 +56,7 @@ another. With neither there, it asks: one of your private repositories,
 one named as owner/name, or a new one, created private. A new or empty one
 starts with this Mac alone, and the terminal you choose, committed and
 pushed. Without a terminal it stops, naming --config: a new one is made at
-a terminal, or with kit setup. An empty one --config names starts with no
+a terminal, or with kit init. An empty one --config names starts with no
 terminal there, the boot staying in Terminal: kit terminal names one.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -444,7 +444,7 @@ func (*plainAsker) Text(_ context.Context, step, question, _ string) (string, er
 // the flag that answers it.
 func unanswered(step, question string) error {
 	if step == boot.GitHubStep {
-		return fmt.Errorf("%w: %s: name your config repository with --config owner/name; a new one is made at a terminal, or with kit setup (the %s step)", errNoTerminal, question, step)
+		return fmt.Errorf("%w: %s: name your config repository with --config owner/name; a new one is made at a terminal, or with kit init (the %s step)", errNoTerminal, question, step)
 	}
 	return fmt.Errorf("%w: give this Mac's name with --mac (the %s step)", errNoTerminal, step)
 }

@@ -7,10 +7,11 @@ import (
 	"unicode/utf8"
 )
 
-// Every file built in is the guide's, its end's or a topic's, and each of
-// those is there, with something in it: none is left out, none forgotten.
+// Every file built in is the guide's, its end's, a topic's or kit setup's,
+// and each of those is there, with something in it: none is left out, none
+// forgotten.
 func TestEveryFileIsReadAndThere(t *testing.T) {
-	want := append([]string{"checking", "main"}, TopicNames()...)
+	want := append([]string{"checking", "main", "setup"}, TopicNames()...)
 	slices.Sort(want)
 	entries, err := files.ReadDir("text")
 	if err != nil {
@@ -38,10 +39,10 @@ func TestTheGuideReadsInOneGo(t *testing.T) {
 	}
 }
 
-// kit agent prints the guide as it's written, so every line of it stays
-// within 80 columns.
+// kit agent and kit setup print the guides as they're written, so every
+// line of them stays within 80 columns.
 func TestEveryLineFitsInEightyColumns(t *testing.T) {
-	for _, name := range append([]string{"main", "checking"}, TopicNames()...) {
+	for _, name := range append([]string{"main", "checking", "setup"}, TopicNames()...) {
 		for i, line := range strings.Split(read(name), "\n") {
 			if n := utf8.RuneCountInString(line); n > 80 {
 				t.Errorf("%s.md:%d is %d columns, want 80 at most", name, i+1, n)

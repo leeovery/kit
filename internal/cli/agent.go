@@ -49,8 +49,8 @@ falls in a new Mac's run.`,
 	return cmd
 }
 
-// textOnly refuses --json for cmd, kit agent or one of its own, which print
-// the text agents read alone.
+// textOnly refuses --json for cmd, kit agent, one of its own or kit setup,
+// which print the text agents read alone.
 func (a *app) textOnly(cmd *cobra.Command) error {
 	if a.json {
 		return usageError{fmt.Errorf("%s prints text; it takes no --json", cmd.CommandPath())}

@@ -62,7 +62,7 @@ Sharing, and the person turns Screen Sharing on, or off and on again if it
 shows on. kit watches, and moves on once viewers can take control. Reading
 the grants needs Full Disk Access; without it, the check fails, saying so.
 `kit reconcile` has nothing to settle of it: it isn't drift. A snapshot
-(`kit setup`) declares it once its service is enabled, reading no grants.
+(`kit init`) declares it once its service is enabled, reading no grants.
 
 ## On a new Mac
 

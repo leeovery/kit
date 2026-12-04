@@ -57,7 +57,7 @@ func TestAgentWithoutAConfig(t *testing.T) {
 	facts, rest, _ := strings.Cut(out, guide.Main())
 	config := filepath.Join(w.home, ".config", "kit")
 	want := "kit agent: how to change this Mac's set-up through kit This config kit-config no config repository: no kit.toml in " +
-		config + ": set this Mac up with kit setup, clone your config repository to " + config + ", or point KIT_CONFIG at it kit 0.1.0"
+		config + ": set this Mac up with kit init, clone your config repository to " + config + ", or point KIT_CONFIG at it kit 0.1.0"
 	if got := strings.Join(strings.Fields(facts), " "); code != 0 || got != want || !strings.HasSuffix(rest, guide.Checking()) {
 		t.Errorf("kit agent printed\n%s\nexit %d, want the facts to say\n%s\nthen the guide", out, code, want)
 	}
@@ -93,7 +93,7 @@ func TestAgentTopics(t *testing.T) {
 		}
 		return ""
 	}
-	const topics = "kit agent's topics are steps, secrets, packages, files, settings, prefs, new-mac, in-use, moving and order"
+	const topics = "kit agent's topics are steps, secrets, packages, files, settings, prefs, new-mac, moving and order"
 	tests := []struct {
 		given, want, wrong string
 	}{
@@ -106,7 +106,7 @@ func TestAgentTopics(t *testing.T) {
 		{given: "pr", want: topic("prefs")},
 		{given: "new", want: topic("new-mac")},
 		{given: "m", want: topic("moving")},
-		{given: "i", want: topic("in-use")},
+		{given: "in-use", wrong: "kit: no topic in-use: " + topics},
 		{given: "s", wrong: "kit: s could be steps, secrets or settings: " + topics},
 		{given: "p", wrong: "kit: p could be packages or prefs: " + topics},
 		{given: "nosuch", wrong: "kit: no topic nosuch: " + topics},
@@ -126,9 +126,10 @@ func TestAgentTopics(t *testing.T) {
 	}
 }
 
-// kit agent, its topics and kit agent order print the text agents read,
-// as kit's menu prints text, and help, however it's asked for; each refuses
-// --json, as a usage error, rather than print text in its place.
+// kit agent, its topics, kit agent order and kit setup print the text
+// agents read, as kit's menu prints text, and help, however it's asked
+// for; each refuses --json, as a usage error, rather than print text in
+// its place.
 func TestTextOnlyCommandsRefuseJSON(t *testing.T) {
 	for _, tt := range []struct {
 		args []string
@@ -137,6 +138,7 @@ func TestTextOnlyCommandsRefuseJSON(t *testing.T) {
 		{[]string{"agent"}, "kit agent prints text"},
 		{[]string{"agent", "prefs"}, "kit agent prefs prints text"},
 		{[]string{"agent", "order", "alone"}, "kit agent order prints text"},
+		{[]string{"setup"}, "kit setup prints text"},
 		{nil, "kit prints text"},
 		{[]string{"help"}, "kit's help prints text"},
 		{[]string{"help", "status"}, "kit status's help prints text"},

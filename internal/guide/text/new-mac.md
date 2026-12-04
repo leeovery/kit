@@ -24,7 +24,7 @@ that terminal) and the Mac's folder with an empty declarations file (no
 shared folder: kit makes it with the first `--shared`), commits them and
 pushes, only to a repository proven private. Without a terminal, the
 question of which is the config stops it, naming `--config`: a new config
-is made at a terminal, or with `kit setup` on a Mac in use.
+is made at a terminal, or with `kit init` on a Mac in use.
 An empty one named with `kit bootstrap --config` starts with no terminal,
 the boot staying in Terminal; `kit terminal <name>` names one after.
 

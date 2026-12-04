@@ -21,7 +21,7 @@ import (
 	"github.com/leeovery/kit/internal/render/rendertest"
 )
 
-var update = flag.Bool("update", false, "rewrite the golden files with what kit setup's screen draws")
+var update = flag.Bool("update", false, "rewrite the golden files with what kit init's screen draws")
 
 // tty is a terminal kit runs at in a test: what kit draws on it, and the
 // keys typed at it.
@@ -156,7 +156,7 @@ func signedOut(t *testing.T, repos map[string]bool) *world {
 	return w
 }
 
-// settingUp is kit setup's screen's Mac in use: signed out, kit-config to
+// settingUp is kit init's screen's Mac in use: signed out, kit-config to
 // be created, two apps installed by hand, Tally one a cask installs; kit
 // apply, carrying on, finding it all as setup left it.
 func settingUp(t *testing.T) *world {
@@ -178,7 +178,7 @@ func settingUp(t *testing.T) *world {
 
 // laptopCommit is setup's commit of the Mac named laptop, ~/.zshrc linked.
 var laptopCommit = commit{
-	message: "kit setup (laptop): this Mac as it is", paths: []string{"kit.toml", "laptop"},
+	message: "kit init (laptop): this Mac as it is", paths: []string{"kit.toml", "laptop"},
 	files:  []string{"kit.toml", "laptop/declarations", "laptop/home/.zshrc"},
 	status: "?? kit.toml\x00?? laptop/declarations\x00?? laptop/home/.zshrc\x00",
 }
@@ -193,7 +193,7 @@ func (w *world) readingSlowly(t *testing.T) (read func()) {
 	return read
 }
 
-// stoppedAs checks what kit setup, stopped, leaves on screen: rows done as
+// stoppedAs checks what kit init, stopped, leaves on screen: rows done as
 // they were done, row says, and nothing said to fail, nor skipped, nor
 // what's said only once setup's done.
 func stoppedAs(t *testing.T, screen *tty, ended <-chan int, says string) {
@@ -201,16 +201,16 @@ func stoppedAs(t *testing.T, screen *tty, ended <-chan int, says string) {
 	code := <-ended
 	left := rendertest.Screen(screen.raw())
 	if code == 0 || !strings.Contains(left, says) {
-		t.Errorf("stopped, kit setup exited %d, leaving\n%s\nwant it to hold %q", code, left, says)
+		t.Errorf("stopped, kit init exited %d, leaving\n%s\nwant it to hold %q", code, left, says)
 	}
 	for _, never := range []string{"✗", "the run was stopped", "skipped", "INSTALLED BY HAND", "kit keeps secrets", "esc stop"} {
 		if strings.Contains(left, never) {
-			t.Errorf("stopped, kit setup left\n%s\nwant no %q", left, never)
+			t.Errorf("stopped, kit init left\n%s\nwant no %q", left, never)
 		}
 	}
 }
 
-// Esc at any of kit setup's questions stops it there: that question's row
+// Esc at any of kit init's questions stops it there: that question's row
 // says it stopped, the rows done before it as they were, and nothing more.
 func TestSetupScreenStoppedAtAQuestion(t *testing.T) {
 	questions := []struct{ asks, row string }{
@@ -226,7 +226,7 @@ func TestSetupScreenStoppedAtAQuestion(t *testing.T) {
 		t.Run(q.row, func(t *testing.T) {
 			w := settingUp(t)
 			screen := atTerminal(t, w, 80, 48)
-			ended := running(t, w, "setup")
+			ended := running(t, w, "init")
 			for _, before := range questions[:at] {
 				screen.showing(t, before.asks)
 				screen.press(t, "enter")
@@ -239,7 +239,7 @@ func TestSetupScreenStoppedAtAQuestion(t *testing.T) {
 			screen.press(t, "esc")
 			stoppedAs(t, screen, ended, q.row)
 			if at > 1 && !strings.Contains(rendertest.Screen(screen.raw()), "● kit-config  someone/kit-config · new, private") {
-				t.Errorf("stopped, kit setup left\n%s\nwant kit-config's row as it was done", rendertest.Screen(screen.raw()))
+				t.Errorf("stopped, kit init left\n%s\nwant kit-config's row as it was done", rendertest.Screen(screen.raw()))
 			}
 		})
 	}
@@ -251,7 +251,7 @@ func TestSetupScreenStoppedWhileFinding(t *testing.T) {
 	w := settingUp(t)
 	read := w.readingSlowly(t)
 	screen := atTerminal(t, w, 80, 48)
-	ended := running(t, w, "setup", "--create", "kit-config", "--mac", "laptop")
+	ended := running(t, w, "init", "--create", "kit-config", "--mac", "laptop")
 	screen.showing(t, "how will you sign in?")
 	screen.press(t, "enter")
 	screen.showing(t, boottest.Code)
@@ -269,7 +269,7 @@ func TestSetupScreenStoppedWhileCommitting(t *testing.T) {
 	w.expectCommit(t, laptopCommit)
 	w.fake.On("git", "-C", filepath.Join(w.home, ".config", "kit"), "push", "--quiet", "origin", "HEAD:refs/heads/main").Hangs()
 	screen := atTerminal(t, w, 80, 48)
-	ended := running(t, w, "setup", "--create", "kit-config", "--mac", "laptop", "--no-restore", "--no-prefs", "--link", "~/.zshrc", "--no-adopt")
+	ended := running(t, w, "init", "--create", "kit-config", "--mac", "laptop", "--no-restore", "--no-prefs", "--link", "~/.zshrc", "--no-adopt")
 	screen.showing(t, "how will you sign in?")
 	screen.press(t, "enter")
 	screen.showing(t, boottest.Code)
@@ -279,7 +279,7 @@ func TestSetupScreenStoppedWhileCommitting(t *testing.T) {
 	stoppedAs(t, screen, ended, "● kit-config  someone/kit-config · new, private\n")
 }
 
-// At a terminal, kit setup draws its screen as round 13's frames have it,
+// At a terminal, kit init draws its screen as round 13's frames have it,
 // from a Mac in use, its GitHub's CLI signed out, kit-config made anew:
 // signing in, the way chosen; the code, with the phone, the whole window;
 // the config; this Mac's name, typed; the snapshot part-way, a row a part;
@@ -290,7 +290,7 @@ func TestSetupScreen(t *testing.T) {
 	w.expectCommit(t, laptopCommit)
 	read := w.readingSlowly(t)
 	screen := atTerminal(t, w, 80, 48)
-	ended := running(t, w, "setup")
+	ended := running(t, w, "init")
 
 	matches(t, "setup-signing-in", screen.showing(t, "how will you sign in?"))
 	screen.press(t, "enter")
@@ -336,14 +336,14 @@ func TestSetupScreen(t *testing.T) {
 	last := slices.IndexFunc(lines, func(l string) bool { return strings.Contains(l, "carries on now") })
 	matches(t, "setup-done", strings.Join(lines[:last+1], "\n"))
 	if code := <-ended; code != 0 {
-		t.Errorf("kit setup exited %d, want 0", code)
+		t.Errorf("kit init exited %d, want 0", code)
 	}
 	if left := w.read(t, handFile); !strings.Contains(left, `"left": {`+"\n"+`    "com.example.tally": "2026-01-02T03:04:05Z"`) {
 		t.Errorf("by-hand.json = %s, want Tally left by hand", left)
 	}
 }
 
-// Joining kit-config at a terminal, kit setup asks which of its Macs this
+// Joining kit-config at a terminal, kit init asks which of its Macs this
 // is, as round 13's frames have it; a new one, it's named as its model
 // suggests, starting fresh; then, once the snapshot's taken, whether what
 // kit-config declares that this Mac hasn't installs with the rest, or setup
@@ -362,11 +362,11 @@ func TestSetupScreenJoining(t *testing.T) {
 		"shared/declarations": "[homebrew formulae]\nfd\nlazygit\nripgrep\n",
 	})
 	w.expectCommit(t, commit{
-		message: "kit setup (macbook-pro): this Mac as it is", paths: []string{"kit.toml", "macbook-pro"},
+		message: "kit init (macbook-pro): this Mac as it is", paths: []string{"kit.toml", "macbook-pro"},
 		files: []string{"kit.toml", "macbook-pro/declarations"}, status: " M kit.toml\x00?? macbook-pro/declarations\x00",
 	})
 	screen := atTerminal(t, w, 80, 48)
-	ended := running(t, w, "setup")
+	ended := running(t, w, "init")
 
 	screen.showing(t, "someone has kit-config")
 	screen.press(t, "enter")
@@ -387,10 +387,10 @@ func TestSetupScreenJoining(t *testing.T) {
 	screen.press(t, "down", "enter")
 	stopped := screen.showing(t, "stopped here to look first")
 	if code := <-ended; code != 0 {
-		t.Errorf("kit setup exited %d, want 0", code)
+		t.Errorf("kit init exited %d, want 0", code)
 	}
 	if strings.Contains(stopped, "carries on now") {
-		t.Errorf("stopped to look first, kit setup drew\n%s\nwant kit apply not carrying on", ansi.Strip(stopped))
+		t.Errorf("stopped to look first, kit init drew\n%s\nwant kit apply not carrying on", ansi.Strip(stopped))
 	}
 	if toml := w.read(t, filepath.Join(".config", "kit", "kit.toml")); !strings.HasSuffix(toml, "[macs.macbook-pro]\ndescription = \"MacBook Pro\"\n") {
 		t.Errorf("kit.toml =\n%s\nwant it to know macbook-pro", toml)
@@ -398,14 +398,14 @@ func TestSetupScreenJoining(t *testing.T) {
 }
 
 // Its output at a terminal, but its input not, as when it's redirected,
-// kit setup has no keys to read: it draws no screen, and asks nothing,
+// kit init has no keys to read: it draws no screen, and asks nothing,
 // each question its flags don't answer naming them, as without a terminal.
 func TestSetupWithoutKeys(t *testing.T) {
 	w := inUse(t, map[string]bool{})
 	w.creates(t)
 	w.terminal, w.noKeys = true, true
-	out, errOut, code := w.run(t, "setup", "--create", "kit-config", "--mac", "laptop")
+	out, errOut, code := w.run(t, "init", "--create", "kit-config", "--mac", "laptop")
 	if code != 2 || !strings.Contains(errOut, "no terminal to ask at: answer with --restore <path>") || !strings.Contains(out, "mac ok laptop") || strings.Contains(out, "▀█▀") {
-		t.Errorf("without keys, kit setup printed\n%s%s(exit %d)\nwant plain lines, the flags named, exit 2", out, errOut, code)
+		t.Errorf("without keys, kit init printed\n%s%s(exit %d)\nwant plain lines, the flags named, exit 2", out, errOut, code)
 	}
 }

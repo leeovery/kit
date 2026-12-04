@@ -137,7 +137,7 @@ func (s *Setup) renamed(rec record) bool {
 // folder and linked back, it's refused.
 func (s *Setup) startAfresh(rec record) error {
 	if rec.Declared {
-		return fmt.Errorf("kit setup, part-way, has %s as kit-config, its edits made there, files moved into it and linked back: run kit setup again without --create or --join, or with --join %s", rec.Repo, rec.Repo)
+		return fmt.Errorf("kit init, part-way, has %s as kit-config, its edits made there, files moved into it and linked back: run kit init again without --create or --join, or with --join %s", rec.Repo, rec.Repo)
 	}
 	if err := os.RemoveAll(s.Dirs.Config); err != nil {
 		return err
@@ -177,7 +177,7 @@ func (s *Setup) clone(ctx context.Context, again bool) error {
 	case !cut:
 		return nil
 	case again:
-		return fmt.Errorf("%s's clone, cloned again, hasn't the branches GitHub has: run kit setup again", rec.Repo)
+		return fmt.Errorf("%s's clone, cloned again, hasn't the branches GitHub has: run kit init again", rec.Repo)
 	}
 	if err := os.RemoveAll(s.Dirs.Config); err != nil {
 		return err
@@ -224,7 +224,7 @@ func refusal(repo string, private bool, err error) error {
 	case err != nil:
 		return fmt.Errorf("find %s: %w", repo, err)
 	case !private:
-		return fmt.Errorf("%s is public on GitHub, and a config repository is always private: make it private, then run kit setup again", repo)
+		return fmt.Errorf("%s is public on GitHub, and a config repository is always private: make it private, then run kit init again", repo)
 	}
 	return nil
 }

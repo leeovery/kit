@@ -19,7 +19,7 @@ type Picker interface {
 }
 
 // Account is the person's GitHub account, as kit signs in to it, the boot
-// and kit setup alike: the sign-in GitHub's CLI or kit's keychain holds,
+// and kit init alike: the sign-in GitHub's CLI or kit's keychain holds,
 // else one through GitHub's device flow; kept, then handed to GitHub's CLI,
 // which clones the config repository.
 type Account struct {

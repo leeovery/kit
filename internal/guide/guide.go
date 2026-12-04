@@ -1,6 +1,7 @@
 // Package guide is what kit agent prints: the guide for an agent about to
-// change a Mac's set-up through kit, and its topics, each in depth. It's
-// text built into kit, from the files in text, so it's always right for
+// change a Mac's set-up through kit, and its topics, each in depth; and
+// what kit setup prints, the guide for an agent setting a Mac in use up
+// with kit init. It's text built into kit, from the files in text, so it's always right for
 // the kit installed: a change to how kit works changes them in the same
 // commit.
 package guide
@@ -28,7 +29,6 @@ var Topics = []Topic{
 	{"settings", "Settings: macOS's, power, git's, exclusions and features"},
 	{"prefs", "Apps' settings: what kit prefs keeps, and restoring them"},
 	{"new-mac", "A new Mac: the boot, the run's order, its data, what isn't there"},
-	{"in-use", "A Mac in use: kit setup's flags, what it asks, what to tell the person"},
 	{"moving", "Moving to a new Mac: what to check on the old one first"},
 }
 
@@ -38,6 +38,11 @@ func Main() string { return read("main") }
 
 // Checking is the guide's end: the commands that check a change.
 func Checking() string { return read("checking") }
+
+// Setup is the guide to setting a Mac in use up with kit init, from the
+// start: what to check, what to ask the person, running it, and what to
+// tell them after.
+func Setup() string { return read("setup") }
 
 // Text is the topic's text.
 func (t Topic) Text() string { return read(t.Name) }

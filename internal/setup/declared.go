@@ -145,7 +145,7 @@ func (s *Setup) questionStep(q question) engine.Step {
 				if q.edited != nil {
 					made = q.edited(ctx, rec)
 				}
-				return fmt.Errorf("kit setup, part-way, has made its edits in kit-config, %s: run kit setup again without %s", made, q.flags)
+				return fmt.Errorf("kit init, part-way, has made its edits in kit-config, %s: run kit init again without %s", made, q.flags)
 			}
 			found, _ := s.snapshot()
 			return q.ask(ctx, found)
@@ -559,7 +559,7 @@ func (s *Setup) commitStep() engine.Step {
 // provenPrivate is why the clone isn't pushed to a repository proven
 // private (boot.ProvenPrivate): nil when it is.
 func (s *Setup) provenPrivate(ctx context.Context) error {
-	return boot.ProvenPrivate(ctx, gitrepo.Repo{Dir: s.Dirs.Config, Run: s.Run}, "run kit setup again")
+	return boot.ProvenPrivate(ctx, gitrepo.Repo{Dir: s.Dirs.Config, Run: s.Run}, "run kit init again")
 }
 
 // stopped is res, setup's commit or push that didn't go, saying a run
@@ -567,7 +567,7 @@ func (s *Setup) provenPrivate(ctx context.Context) error {
 // home folder, and linked back, so it's never to be deleted part-way.
 func (s *Setup) stopped(res check.Result) check.Result {
 	_, m := s.snapshot()
-	said := []string{"kit setup again carries on", "never delete " + tilde.Shown(m.Home, s.Dirs.Config) + " part-way, as files are moved into it and linked back"}
+	said := []string{"kit init again carries on", "never delete " + tilde.Shown(m.Home, s.Dirs.Config) + " part-way, as files are moved into it and linked back"}
 	if res.State == check.Failed {
 		res.Reason = strings.Join(append([]string{res.Reason}, said...), "; ")
 		return res

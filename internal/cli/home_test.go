@@ -72,15 +72,15 @@ func TestBareKitMenu(t *testing.T) {
 }
 
 // Bare kit at a terminal on a Mac with nothing set up, no config and no
-// kit setup stopped part-way, offers kit setup: enter has kit become it,
+// kit init stopped part-way, offers kit init: enter has kit become it,
 // any other key leaves. A setup stopped part-way leaves the menu as it is,
 // as does a config; without a terminal, it's kit's help.
 func TestBareKitOffersSetup(t *testing.T) {
 	w := newWorld(t, map[string]string{})
 	w.terminal = true
 	w.takeOffer = true
-	if _, _, code := w.run(t); code != 0 || len(w.became) != 1 || !slices.Equal(w.became[0], []string{"setup"}) {
-		t.Errorf("enter: kit became %q, exit %d; want kit setup", w.became, code)
+	if _, _, code := w.run(t); code != 0 || len(w.became) != 1 || !slices.Equal(w.became[0], []string{"init"}) {
+		t.Errorf("enter: kit became %q, exit %d; want kit init", w.became, code)
 	}
 	if len(w.offered) != 1 || !strings.HasSuffix(w.offered[0], "\n\n  ▲ This Mac  isn't set up with kit") || !strings.Contains(w.offered[0], "▀█▀") {
 		t.Errorf("offered %q; want the wordmark, then this Mac not set up with kit", w.offered)
@@ -102,19 +102,19 @@ func TestBareKitOffersSetup(t *testing.T) {
 
 	w.write(t, filepath.Join(".config", "kit", ".DS_Store"), "Finder's\n")
 	if w.run(t); len(w.offered) != 1 {
-		t.Errorf("the config folder holding Finder's file alone: offered %q; want kit setup offered", w.offered)
+		t.Errorf("the config folder holding Finder's file alone: offered %q; want kit init offered", w.offered)
 	}
 	w.offered = nil
 
 	w.terminal, w.takeOffer = true, true
 	w.write(t, filepath.Join(".config", "kit", "kit.toml"), "format = 1\n")
 	w.write(t, filepath.Join(".local", "state", "kit", "setup.json"), `{"repo": "someone/kit-config"}`)
-	if w.run(t); len(w.became) != 1 || !slices.Equal(w.became[0], []string{"setup"}) || len(w.offered) != 1 || !strings.HasSuffix(w.offered[0], "▲ This Mac  setup stopped part-way") {
-		t.Errorf("kit setup stopped part-way: offered %q, became %q; want it offered to carry on", w.offered, w.became)
+	if w.run(t); len(w.became) != 1 || !slices.Equal(w.became[0], []string{"init"}) || len(w.offered) != 1 || !strings.HasSuffix(w.offered[0], "▲ This Mac  kit init stopped part-way") {
+		t.Errorf("kit init stopped part-way: offered %q, became %q; want it offered to carry on", w.offered, w.became)
 	}
 }
 
-// Bare kit on a Mac whose config folder holds something kit setup would
+// Bare kit on a Mac whose config folder holds something kit init would
 // refuse to start on, a config or anything else, is kit's menu.
 func TestBareKitOffersSetupOnlyOnWhatItStartsOn(t *testing.T) {
 	for _, file := range []string{"kit.toml", "notes.txt"} {

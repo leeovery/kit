@@ -33,12 +33,12 @@ import (
 	"github.com/leeovery/kit/internal/steps"
 )
 
-func newSetupCommand(a *app) *cobra.Command {
+func newInitCommand(a *app) *cobra.Command {
 	var given setup.Answers
 	var restores, links, adopts []string
 	var noRestore, noLink, noAdopt, prefs, noPrefs, apply, noApply bool
 	cmd := &cobra.Command{
-		Use:         "setup",
+		Use:         "init",
 		Short:       "Set up a Mac in use: kit-config made or joined, the Mac declared as it is",
 		Annotations: map[string]string{brief: "set up a Mac in use"},
 		Long: `Set up a Mac in use, all the way: running it again carries on where it
@@ -65,7 +65,8 @@ Mac's [paths], as kit path add does. It asks:
   are declared, and kit apply takes them over; the rest stay as they are,
   and kit won't ask about them again;
   joining, whether what kit-config declares that this Mac hasn't installs
-  with the rest (--apply), or setup stops here to look first (--no-apply).
+  with the rest (--apply), or kit init stops here to look first
+  (--no-apply).
 It commits and pushes all of it as one, says what kit doesn't look after
 (the apps left installed by hand) and where secrets go (kit secret add), then
 runs kit apply.
@@ -78,7 +79,9 @@ answer given before, and a --create or --join naming another repository
 starts afresh; after, they're refused, as is a --mac or --from other than
 the run part-way chose. It's done once its commit is pushed: if the push
 fails, running it again pushes it. Never delete the config folder
-part-way: files are moved into it and linked back.`,
+part-way: files are moved into it and linked back.
+
+An agent setting this Mac up follows kit setup's guide.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			given.Restore, given.Link, given.Adopt = listFlag(restores, noRestore), listFlag(links, noLink), listFlag(adopts, noAdopt)
@@ -99,8 +102,8 @@ part-way: files are moved into it and linked back.`,
 	f.BoolVar(&noLink, "no-link", false, "no files for kit-config to keep")
 	f.StringArrayVar(&adopts, "adopt", nil, "the cask to take over an app installed by hand, as often as wanted")
 	f.BoolVar(&noAdopt, "no-adopt", false, "leave every app installed by hand as it is, for good: kit won't ask about them again")
-	f.BoolVar(&apply, "apply", false, "run kit apply once setup's done, installing what kit-config declares")
-	f.BoolVar(&noApply, "no-apply", false, "stop once setup's committed, to look first")
+	f.BoolVar(&apply, "apply", false, "run kit apply once kit init's done, installing what kit-config declares")
+	f.BoolVar(&noApply, "no-apply", false, "stop once kit init's committed, to look first")
 	for _, pair := range [][]string{{"create", "join"}, {"restore", "no-restore"}, {"prefs", "no-prefs"}, {"link", "no-link"}, {"adopt", "no-adopt"}, {"apply", "no-apply"}} {
 		cmd.MarkFlagsMutuallyExclusive(pair...)
 	}
@@ -128,7 +131,7 @@ func boolFlag(yes, no bool) *bool {
 	return &yes
 }
 
-// setup runs kit setup's steps, then kit apply, as the command would,
+// setup runs kit init's steps, then kit apply, as the command would,
 // unless the person stops to look first. At a terminal, its keys read
 // there too, setup's own screen asks each question in its row; without
 // one, plain lines. With --json, one
@@ -142,7 +145,7 @@ func (a *app) setup(ctx context.Context, given setup.Answers) error {
 	if err != nil {
 		return fmt.Errorf("find the home directory: %w", err)
 	}
-	log, err := logs.Open(dirs.Logs, a.Now(), "setup", a.verbose)
+	log, err := logs.Open(dirs.Logs, a.Now(), "init", a.verbose)
 	if err != nil {
 		return err
 	}
@@ -210,7 +213,7 @@ func (a *app) setup(ctx context.Context, given setup.Answers) error {
 		s.Ask = setupAsker{screen}
 		screen.Start()
 	}
-	report, err := p.Apply(ctx, sink, engine.Options{Command: "setup", Machine: cmp.Or(s.Mac(), s.Model), Version: a.Version, Jobs: 1, Now: a.Now})
+	report, err := p.Apply(ctx, sink, engine.Options{Command: "init", Machine: cmp.Or(s.Mac(), s.Model), Version: a.Version, Jobs: 1, Now: a.Now})
 	if screen != nil && err == nil && ctx.Err() == nil && s.Done() && !report.Failed() && s.Applies() {
 		screen.Finish("kit apply", "carries on now")
 	}
@@ -277,7 +280,7 @@ func tempDirs(getenv func(string) string) []string {
 	return []string{"/tmp", "/private/tmp", "/var/tmp", "/private/var/tmp", "/var/folders", "/private/var/folders", getenv("TMPDIR")}
 }
 
-// declareSetup declares what kit setup's snapshot found in this Mac's
+// declareSetup declares what kit init's snapshot found in this Mac's
 // file, with the casks that take over apps installed by hand, then its
 // answers, as kit restore add, kit file add, kit feature on
 // and kit prefs start-fresh would, saying on sink what it runs; then
@@ -285,7 +288,7 @@ func tempDirs(getenv func(string) string) []string {
 // refused, and what's declared as it is for want of telling whether it
 // needs a secret, are items, each saying why.
 func (a *app) declareSetup(ctx context.Context, sink event.Sink, d setup.Declaring) check.Result {
-	r, err := a.build(ctx, "setup", "", sinkFace{sink}, false)
+	r, err := a.build(ctx, "init", "", sinkFace{sink}, false)
 	if err != nil {
 		return failed(err)
 	}
@@ -316,7 +319,7 @@ func (a *app) declareSetup(ctx context.Context, sink event.Sink, d setup.Declari
 	repo := r.repo
 	repo.BranchMayBeMissing = d.Empty
 	files, what := []string{config.File, r.machine}, config.File+" and "+r.machine+"/"
-	res := syncing{repo: repo, files: files, what: what}.commit(ctx, fmt.Sprintf("kit setup (%s): this Mac as it is", r.machine))
+	res := syncing{repo: repo, files: files, what: what}.commit(ctx, fmt.Sprintf("kit init (%s): this Mac as it is", r.machine))
 	if says := slices.Clone(res.Says()); res.State != check.Failed && len(says) > 0 {
 		says[0] = fmt.Sprintf("%d declared · %s", total, says[0])
 		res = res.Saying(says...)
@@ -419,7 +422,7 @@ type sinkFace struct{ event.Sink }
 func (sinkFace) Close() error { return nil }
 
 // built is a face that builds a run's document, as kit status --json's,
-// writing nothing: kit setup's, its apply's run after it when it ran.
+// writing nothing: kit init's, its apply's run after it when it ran.
 type built struct {
 	status.Builder
 	apply *status.Document
@@ -427,7 +430,7 @@ type built struct {
 
 func (*built) Close() error { return nil }
 
-// write writes kit setup's document, setup's steps and its apply's, when
+// write writes kit init's document, setup's steps and its apply's, when
 // there's one: nothing without --json.
 func (b *built) write(a *app) error {
 	if b == nil {
@@ -439,7 +442,7 @@ func (b *built) write(a *app) error {
 	}{b.Document(), b.apply})
 }
 
-// setupAsker asks kit setup's questions on its screen, each in its step's
+// setupAsker asks kit init's questions on its screen, each in its step's
 // row.
 type setupAsker struct{ screen *render.SetupFace }
 
