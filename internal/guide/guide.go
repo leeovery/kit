@@ -1,9 +1,9 @@
 // Package guide is what kit agent prints: the guide for an agent about to
 // change a Mac's set-up through kit, and its topics, each in depth; and
 // what kit setup prints, the guide for an agent setting a Mac in use up
-// with kit init. It's text built into kit, from the files in text, so it's always right for
-// the kit installed: a change to how kit works changes them in the same
-// commit.
+// with kit init. It's text built into kit, from the files in text, so it's
+// always right for the kit installed: a change to how kit works changes
+// them in the same commit.
 package guide
 
 import (

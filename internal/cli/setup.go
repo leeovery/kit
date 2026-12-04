@@ -42,7 +42,7 @@ func newInitCommand(a *app) *cobra.Command {
 		Short:       "Set up a Mac in use: kit-config made or joined, the Mac declared as it is",
 		Annotations: map[string]string{brief: "set up a Mac in use"},
 		Long: `Set up a Mac in use, all the way: running it again carries on where it
-stopped. A blank Mac takes the install line (kit bootstrap) instead.
+stopped. A blank Mac takes the boot's line (kit bootstrap) instead.
 
 It signs in to GitHub, as GitHub's CLI is signed in, else on your phone or
 in your browser; then creates kit-config, a private repository on your

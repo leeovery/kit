@@ -21,7 +21,7 @@ import (
 
 // SetupFace is kit init's face at a terminal, the boot's counterpart for a
 // Mac in use (kit-look, round 13), in kit's own look: the wordmark, with
-// setup, the Mac and when beside it; SETUP, a row a step; once that's
+// init, the Mac and when beside it; SETUP, a row a step; once that's
 // done, DECLARED, a row a part of the snapshot, with what it found as it's
 // found, then a row a question; once it's committed, the apps installed by
 // hand, where secrets go, and what carries on. What a step asks is asked

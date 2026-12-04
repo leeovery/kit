@@ -9,26 +9,35 @@ This guide is for a Mac already in use. `kit init` brings it onto kit, all
 the way, in one command: GitHub, kit-config made or joined, the Mac's name,
 everything on the Mac declared as it is, then `kit apply`. Follow the steps
 below in order. A blank Mac takes the boot's one line in Terminal instead
-(`kit bootstrap`, kit's docs/new-mac.md), not this guide.
+(`kit bootstrap`), not this guide: `kit agent new-mac` says how it goes.
 
 ## 1. Check first
 
-- Whether kit already looks after this Mac. The config folder is
-  `~/.config/kit`, or `$XDG_CONFIG_HOME/kit`, or the folder `KIT_CONFIG`
-  names. If it holds a kit.toml, there's nothing to set up, and `kit init`
-  refuses: run `kit status`, and read `kit agent` before changing
-  anything. If it holds something else, `kit init` refuses too, unless its
-  own run stopped part-way there, which running it again carries on: else
-  the person moves the folder aside.
-- GitHub's CLI signed in: `gh auth status`. That's the sign-in `kit init`
-  takes. Without it, `kit init` signs in as the boot does: in plain output,
-  a line saying the code to enter at github.com/login/device, which the
-  person enters on their phone or in a browser. `--json` holds its
-  document till the end, so have the person run `gh auth login` first, or
-  run that sign-in in plain output.
-- Homebrew: `brew --version`. kit comes from it on a Mac in use
-  (`brew install leeovery/tools/kit`), and `kit init` installs GitHub's
-  CLI with it when gh isn't there.
+1. GitHub's CLI, installed (`gh --version`; else `brew install gh`) and
+   signed in (`gh auth status`). That's the sign-in `kit init` takes.
+   Without it, `kit init` waits for a code to be entered at
+   github.com/login/device, and `--json` shows nothing till it ends: have
+   the person run `gh auth login` in a terminal of their own first.
+2. Run `kit init --json` with no flags, and let kit say where things
+   stand. With GitHub's CLI signed in, it changes nothing before its
+   first question.
+
+| What it returns | What it means |
+|---|---|
+| Refused: the config folder holds a config | kit looks after this Mac |
+| Refused: the config folder isn't a config | Something else is there |
+| Steps carried on, or stopped on a question | A run stopped part-way |
+| `kit-config` stopped on create or join | Nothing set up yet |
+
+- kit looks after this Mac: there's nothing to set up. Run `kit status`,
+  and read `kit agent` before changing anything.
+- Something else is in the config folder: the person moves it aside, then
+  you run it again. The config folder is the one `KIT_CONFIG` names, else
+  `$XDG_CONFIG_HOME/kit`, else `~/.config/kit`.
+- A run stopped part-way carries on with the answers given before, as far
+  as they take it: to its next question, or on to the commit, the push
+  and `kit apply` if the person answered everything then.
+- Nothing set up yet: go on to step 2.
 
 ## 2. Talk to the person
 
@@ -46,8 +55,8 @@ suggested answer. Never answer for them.
 | Apps Homebrew takes over | `--adopt <cask>`..., `--no-adopt` |
 | Joining: install what it declares | `--apply`, `--no-apply` |
 
-- Ask about kit-config before you run it. A person with kit on another
-  Mac joins that Mac's kit-config; anyone else creates one.
+- The first run stops on kit-config. A person with kit on another Mac
+  joins that Mac's kit-config; anyone else creates one.
 - `--create` makes a private repository on the person's account; suggest
   `kit-config`. `--join` refuses a repository that isn't private.
 - `kit init` suggests this Mac's name from its model, as in
@@ -77,8 +86,11 @@ suggested answer. Never answer for them.
    as far as they take it. A question its flag doesn't answer stops it:
    that step fails, its reason naming the flags and what they choose from
    (the folders, with sizes and which are suggested; the files; the
-   casks), and kit exits 2.
-2. Put that question to the person, with its suggested answer.
+   casks), and kit exits 2. One run can stop on several questions at
+   once: each of their steps fails, and the error after the document
+   names them all, as in `answer with --restore …; --prefs …`.
+2. Put every question it stopped on to the person, each with its
+   suggested answer, before you run it again.
 3. Run `kit init --json` again with the new flags. It carries on where it
    stopped: what's done stays done, and nothing is created twice.
 
@@ -89,17 +101,18 @@ Run again with a flag other than the one given before:
 | Before the commit's edits | a question's | It replaces the answer |
 | Before the commit's edits | `--create`, `--join` | It starts afresh |
 | After the commit's edits | any of those | Refused, naming the answer |
-| Any time | `--mac`, `--from` | Refused, naming the answer |
+| Once `mac` named this Mac | `--mac`, `--from` | Refused, naming it |
 
 Refused, give the answer it names, or leave the flag out.
 
 `kit init` is done once its commit is pushed. If the commit or the push
 fails, the `commit` step says so, and running `kit init` again pushes it.
-Never delete `~/.config/kit` part-way: files are moved into it and linked
-back.
+Never delete the config folder part-way: files are moved into it and
+linked back.
 
 Once it's pushed, `kit init` runs `kit apply`, and the document's `apply`
-holds that run, as `kit apply --json` would.
+holds that run, as `kit apply --json` would. `kit init --no-apply` stops
+at the commit instead, and the document has no `apply`.
 
 ## 4. Tell the person
 
@@ -121,9 +134,11 @@ Read the document's steps, then tell them:
   `detail`, as in `kit cask add editor`: it takes the app over later.
 - `secrets`: kit keeps secrets in a store, never in kit-config. Point them
   at `kit secret add`. Never search their files for secrets.
-- `apply`: what it left for the person, the items that are `manual` or a
-  `problem`, each with its `to_do`. What needs an administrator's password
-  waits without a terminal: the person runs `kit apply` at one.
+- `apply`, when it ran: what it left for the person, the items that are
+  `manual` or a `problem`, each with its `to_do`. What needs an
+  administrator's password waits without a terminal: the person runs
+  `kit apply` at one. With no `apply`, as after `kit init --no-apply`,
+  the person looks first, then runs `kit apply`.
 - `kit status` says how the Mac stands, now and from then on.
 
 From now on, kit looks after this Mac: read `kit agent` before you change

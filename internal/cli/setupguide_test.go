@@ -42,10 +42,27 @@ func TestSetupGuideIsKitInits(t *testing.T) {
 	}
 }
 
-// kit setup takes no arguments.
-func TestSetupTakesNoArguments(t *testing.T) {
+// kit setup takes nothing but help: given an argument or a flag, as kit
+// init's, it fails, saying kit setup prints the guide and kit init sets the
+// Mac up, with its flags.
+func TestSetupGivenWhatKitInitTakes(t *testing.T) {
+	const says = "kit setup prints the agent's guide to setting this Mac up, and takes nothing; kit init sets this Mac up, with --create, --join, --mac and the rest of its flags (kit init --help)\n"
+	for _, tt := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"--create", "kit-config", "--mac", "laptop"}, "kit: unknown flag: --create: " + says},
+		{[]string{"--no-apply"}, "kit: unknown flag: --no-apply: " + says},
+		{[]string{"now"}, "kit: kit setup was given now: " + says},
+	} {
+		w := newWorld(t, nil)
+		out, errOut, code := w.run(t, append([]string{"setup"}, tt.args...)...)
+		if code != 2 || out != "" || !strings.HasPrefix(errOut, tt.want) {
+			t.Errorf("kit setup %s printed %q, %q, exit %d; want exit 2 and %q", strings.Join(tt.args, " "), out, errOut, code, tt.want)
+		}
+	}
 	w := newWorld(t, nil)
-	if out, _, code := w.run(t, "setup", "now"); code != 2 || out != "" {
-		t.Errorf("kit setup now printed %q, exit %d; want exit 2", out, code)
+	if out, _, code := w.run(t, "setup", "--help"); code != 0 || !strings.Contains(out, "Print the guide for an agent") {
+		t.Errorf("kit setup --help printed %q, exit %d; want its help", out, code)
 	}
 }
