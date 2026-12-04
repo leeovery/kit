@@ -62,6 +62,10 @@ func TestSetupGivenWhatKitInitTakes(t *testing.T) {
 		}
 	}
 	w := newWorld(t, nil)
+	wantJSON := "{\n  \"schema\": 1,\n  \"error\": \"kit setup prints text; it takes no --json: " + strings.TrimSuffix(says, "\n") + "\",\n  \"exit\": 2\n}\n"
+	if out, errOut, code := w.run(t, "setup", "--json"); code != 2 || out != wantJSON || errOut != "" {
+		t.Errorf("kit setup --json printed %q, %q, exit %d; want exit 2 and %q", out, errOut, code, wantJSON)
+	}
 	if out, _, code := w.run(t, "setup", "--help"); code != 0 || !strings.Contains(out, "Print the guide for an agent") {
 		t.Errorf("kit setup --help printed %q, exit %d; want its help", out, code)
 	}

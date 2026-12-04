@@ -802,7 +802,7 @@ asked on, and kit exits 2. `--json` is one document: setup's steps, as kit statu
 has a run's, and, when it ran, apply's under `apply`. At a terminal, its keys read there too, it
 has a screen of its own,
 the boot's counterpart in kit's look (kit-look's round 13), drawn in place and left in the
-scrollback (`render.SetupFace`): the wordmark, with setup, the Mac (its model's name till it's
+scrollback (`render.SetupFace`): the wordmark, with init, the Mac (its model's name till it's
 named) and when; SETUP, a row a step, `n of 3` while one's asking; once that's done, DECLARED,
 a row a part of the snapshot as `snapshot.Find` tells of it (`Mac.Looks`, emitted as
 `event.Finding`: waiting, being read, its count, the features and backup tools by name), the
@@ -1086,7 +1086,7 @@ read by the secret kind's own reader as each command starts, so one synced earli
 counts, set as a secret of the command's context for the layer beneath to hide. The token must be
 able to read kit-config's repository, or the check and every push fail with "Could not resolve to
 a Repository". It wins over gh's own sign-in, so `gh auth`'s commands, which the boot and kit
-setup use to look after that sign-in, never get it. Not declared, or not synced yet, gh and git
+init use to look after that sign-in, never get it. Not declared, or not synced yet, gh and git
 run as before; a config, secrets section or line that
 won't read is the same, the step's log told why, once a run. git gets it because git over https
 signs in through `gh auth git-credential`, which git starts itself, with git's environment: so an
@@ -1696,9 +1696,9 @@ carries on there as Homebrew's kit, becoming it. install.sh runs its download fr
 folder, removed once the boot has handed over or ended, so nothing's left but Homebrew's kit; a
 build of kit's own (`KIT_FROM`) goes in `~/.local/bin` and runs throughout, the boot installing
 no kit. The config is `--config owner/name`, else the one a boot before chose, else the
-person's `kit-config`; the install line gives no flags, so with none of those there (the
+person's `kit-config`; the boot's line gives no flags, so with none of those there (the
 maintainer, 18 Nov 2026), at a terminal, GitHub's row asks, the same question and code as `kit
-setup`'s (`boot.Account.ChooseRepo`): one of their private repositories, listed in one call and
+init`'s (`boot.Account.ChooseRepo`): one of their private repositories, listed in one call and
 never looked inside, one named as owner/name, or one created, private, on the signed-in account,
 `kit-config` suggested. One not there, public, holding no kit.toml (its fetched copy removed),
 or holding files when it was to be created is refused before anything's written, and the

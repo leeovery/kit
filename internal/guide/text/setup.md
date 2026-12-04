@@ -19,15 +19,15 @@ below in order. A blank Mac takes the boot's one line in Terminal instead
    github.com/login/device, and `--json` shows nothing till it ends: have
    the person run `gh auth login` in a terminal of their own first.
 2. Run `kit init --json` with no flags, and let kit say where things
-   stand. With GitHub's CLI signed in, it changes nothing before its
+   stand. With GitHub's CLI signed in, it sets nothing up before its
    first question.
 
 | What it returns | What it means |
 |---|---|
 | Refused: the config folder holds a config | kit looks after this Mac |
 | Refused: the config folder isn't a config | Something else is there |
-| Steps carried on, or stopped on a question | A run stopped part-way |
 | `kit-config` stopped on create or join | Nothing set up yet |
+| `kit-config` ok, then later steps | A run stopped part-way |
 
 - kit looks after this Mac: there's nothing to set up. Run `kit status`,
   and read `kit agent` before changing anything.

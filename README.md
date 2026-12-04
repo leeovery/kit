@@ -55,8 +55,9 @@ More: [Apps' settings](docs/apps-settings.md) · [Linked files](docs/linked-file
 ## Install
 
 You need macOS 15 or later on Apple silicon, the Macs Homebrew supports. On an Intel Mac,
-Homebrew gives only its best effort. You also need a GitHub account, where kit makes a private
-kit-config if you have none. 1Password is needed only for secrets.
+Homebrew gives only its best effort. On a Mac you already use, you need Homebrew too. You also
+need a GitHub account, where kit makes a private kit-config if you have none. 1Password is
+needed only for secrets.
 
 On a Mac you already use, with Homebrew, give this prompt to Claude Code or another agent:
 

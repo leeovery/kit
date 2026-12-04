@@ -138,7 +138,6 @@ func TestTextOnlyCommandsRefuseJSON(t *testing.T) {
 		{[]string{"agent"}, "kit agent prints text"},
 		{[]string{"agent", "prefs"}, "kit agent prefs prints text"},
 		{[]string{"agent", "order", "alone"}, "kit agent order prints text"},
-		{[]string{"setup"}, "kit setup prints text"},
 		{nil, "kit prints text"},
 		{[]string{"help"}, "kit's help prints text"},
 		{[]string{"help", "status"}, "kit status's help prints text"},

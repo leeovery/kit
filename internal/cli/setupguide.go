@@ -30,9 +30,9 @@ Mac, kit agent is the guide.`,
 			}
 			return nil
 		},
-		RunE: func(cmd *cobra.Command, _ []string) error {
-			if err := a.textOnly(cmd); err != nil {
-				return err
+		RunE: func(_ *cobra.Command, _ []string) error {
+			if a.json {
+				return usageError{fmt.Errorf("kit setup prints text; it takes no --json: %w", errNotInit)}
 			}
 			_, err := io.WriteString(a.Stdout, guide.Setup())
 			return err

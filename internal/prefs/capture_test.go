@@ -410,7 +410,7 @@ func TestCaptureHoldsBackThePushWhenTheCommitFailed(t *testing.T) {
 }
 
 // The store waits for kit-config's own branch on the remote, as when kit
-// setup's first push to a new repository didn't go: GitHub makes the first
+// init's first push to a new repository didn't go: GitHub makes the first
 // branch pushed the one a new Mac's boot clones. The commit waits, and the
 // record says since when.
 func TestCaptureWaitsForKitConfigsBranch(t *testing.T) {
