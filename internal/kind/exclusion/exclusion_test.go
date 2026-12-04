@@ -55,8 +55,8 @@ func (f *fakeExcluder) Exclude(_ context.Context, _ runner.Runner, path string, 
 	return nil
 }
 
-func (f *fakeExcluder) Include(_ context.Context, _ runner.Runner, path string) error {
-	f.did = append(f.did, "include "+path)
+func (f *fakeExcluder) Include(_ context.Context, _ runner.Runner, path string, fixed bool) error {
+	f.did = append(f.did, map[bool]string{true: "include fixed ", false: "include here "}[fixed]+path)
 	return nil
 }
 
@@ -127,7 +127,7 @@ func TestExclusions(t *testing.T) {
 	if want := []string{"here " + one, "fixed /Applications"}; !slices.Equal(keeper.did, want) {
 		t.Errorf("did %q, want %q: the match where it is, then the plain path fixed", keeper.did, want)
 	}
-	if err := x.Remove(t.Context(), []string{"~/Movies"}); err != nil || keeper.did[len(keeper.did)-1] != "include "+h+"/Movies" {
+	if err := x.Remove(t.Context(), []string{"~/Movies"}); err != nil || keeper.did[len(keeper.did)-1] != "include fixed "+h+"/Movies" {
 		t.Errorf("Remove() = %v, did %q", err, keeper.did)
 	}
 	if x.Program() != "keeper" {
@@ -151,7 +151,7 @@ func TestExclusionsKeptByEach(t *testing.T) {
 		t.Errorf("Install() = %v, the first did %q, the second %q; want each to keep it out", err, first.did, second.did)
 	}
 	first.did, second.did = nil, nil
-	if err := x.Remove(t.Context(), []string{"/Volumes/Old"}); err != nil || !slices.Equal(first.did, []string{"include /Volumes/Old"}) || len(second.did) != 0 {
+	if err := x.Remove(t.Context(), []string{"/Volumes/Old"}); err != nil || !slices.Equal(first.did, []string{"include fixed /Volumes/Old"}) || len(second.did) != 0 {
 		t.Errorf("Remove() = %v, the first did %q, the second %q; want it put back by the one keeping it out alone", err, first.did, second.did)
 	}
 }
@@ -359,4 +359,110 @@ func TestExclusionsRefusalKeepsEarlierFailures(t *testing.T) {
 	if want := []string{"fixed /Applications", "fixed " + h + "/.cache"}; !slices.Equal(keeper.did, want) {
 		t.Errorf("did %q, want %q: nothing after the refusal", keeper.did, want)
 	}
+}
+
+// A glob given by name, as kit backup-exclusion add gives one before it's
+// declared, stands for the folders it matches now: each kept out where it
+// is, never fixed, so with no password; it's kept out while any match is,
+// and removing it puts back each match kept out. One matching nothing does
+// nothing, and isn't an error; one kit can't read is, naming it.
+func TestExclusionsGlobGiven(t *testing.T) {
+	const glob = "~/Library/Application Support/*/GPUCache"
+	for _, tt := range []struct {
+		name, glob, err string
+		// kept are the apps whose match is kept out; install and remove,
+		// what's done, each its verb and its match's app.
+		kept, install, remove []string
+		missed                bool
+	}{
+		{name: "none of its matches kept out", glob: glob, install: []string{"here One", "here Two"}},
+		{name: "one of its matches kept out", glob: glob, kept: []string{"Two"}, install: []string{"here One", "here Two"}, remove: []string{"include here Two"}, missed: true},
+		{name: "matching nothing", glob: "~/Library/Application Support/*/Nothing"},
+		{name: "unreadable", glob: "~/Library/[", err: `"~/Library/[" isn't a pattern kit reads`},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			h := home(t)
+			match := func(app string) string { return h + "/Library/Application Support/" + app + "/GPUCache" }
+			done := func(did []string) []string {
+				var out []string
+				for _, d := range did {
+					i := strings.LastIndex(d, " ")
+					out = append(out, d[:i+1]+match(d[i+1:]))
+				}
+				return out
+			}
+			keeper := &fakeExcluder{}
+			for _, app := range tt.kept {
+				keeper.here = append(keeper.here, match(app))
+			}
+			x := exclusion.New(runnertest.New(t), h, []tool.Excluder{keeper})
+			x.SetAdmin(func(context.Context) bool { return false })
+			given := []string{tt.glob}
+			if admin, _ := x.NeedsAdmin(t.Context(), given); len(admin) != 0 {
+				t.Errorf("NeedsAdmin() = %q; want no password for a glob", admin)
+			}
+			if unattended := x.Unattended(given); !slices.Equal(unattended, given) {
+				t.Errorf("Unattended() = %q; want the glob kept out unattended", unattended)
+			}
+			if blocked, _ := x.Blocked(t.Context(), map[string]string{tt.glob: tt.glob}, nil); len(blocked) != 0 {
+				t.Errorf("Blocked() = %+v; want nothing held for the password", blocked)
+			}
+			missed, err := x.Missed(t.Context(), given)
+			if got := len(missed) == 1 && missed[0].Name == tt.glob; got != tt.missed || !errorSays(err, tt.err) {
+				t.Errorf("Missed() = %+v, %v; want kept out %v, error %q", missed, err, tt.missed, tt.err)
+			}
+			if err := x.Install(t.Context(), given); !errorSays(err, tt.err) || !slices.Equal(keeper.did, done(tt.install)) {
+				t.Errorf("Install() = %v, did %q; want %q, error %q", err, keeper.did, done(tt.install), tt.err)
+			}
+			keeper.did = nil
+			if err := x.Remove(t.Context(), given); !errorSays(err, tt.err) || !slices.Equal(keeper.did, done(tt.remove)) {
+				t.Errorf("Remove() = %v, did %q; want %q, error %q", err, keeper.did, done(tt.remove), tt.err)
+			}
+		})
+	}
+}
+
+// errorSays reports whether err is nil, for want "", or says want.
+func errorSays(err error, want string) bool {
+	if want == "" {
+		return err == nil
+	}
+	return err != nil && strings.Contains(err.Error(), want)
+}
+
+// Through Time Machine, a glob given by name is kept out where each match
+// is, with no sudo; removing it takes off the mark of each match kept out,
+// read back with tmutil isexcluded for those matches.
+func TestExclusionsGlobGivenThroughTimeMachine(t *testing.T) {
+	h := home(t)
+	one, two := h+"/Library/Application Support/One/GPUCache", h+"/Library/Application Support/Two/GPUCache"
+	fake := runnertest.New(t)
+	x := exclusion.New(fake, h, backup.Excluders([]string{timemachine.ID}))
+	glob := []string{"~/Library/Application Support/*/GPUCache"}
+	fake.On("tmutil", "addexclusion", one)
+	fake.On("tmutil", "addexclusion", two)
+	if err := x.Install(t.Context(), glob); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := ran(fake), []string{"tmutil addexclusion " + one, "tmutil addexclusion " + two}; !slices.Equal(got, want) {
+		t.Errorf("ran %q, want %q: each match where it is, no sudo", got, want)
+	}
+	fake.On("defaults", "export", timemachine.Prefs, "-").Prints("<plist><dict><key>SkipPaths</key><array/></dict></plist>")
+	fake.On("tmutil", "isexcluded", one, two).Prints("[Excluded]  " + one + "\n[Included]  " + two + "\n")
+	fake.On("tmutil", "removeexclusion", one)
+	if err := x.Remove(t.Context(), glob); err != nil {
+		t.Fatal(err)
+	}
+	if got := ran(fake); got[len(got)-1] != "tmutil removeexclusion "+one || slices.ContainsFunc(got, func(c string) bool { return strings.HasPrefix(c, "sudo") }) {
+		t.Errorf("ran %q; want the match kept out put back where it is, no sudo", got)
+	}
+}
+
+// ran are the commands fake ran, each its name and arguments, unquoted.
+func ran(fake *runnertest.Fake) []string {
+	var out []string
+	for _, c := range fake.Commands() {
+		out = append(out, strings.Join(append([]string{c.Name}, c.Args...), " "))
+	}
+	return out
 }

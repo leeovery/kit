@@ -110,9 +110,9 @@ type Excluder interface {
 	// Exclude keeps path out, fixed or where it is: ErrNoFullDiskAccess
 	// when its program refuses for want of Full Disk Access.
 	Exclude(ctx context.Context, run runner.Runner, path string, fixed bool) error
-	// Include stops keeping out path, kept out fixed: ErrNoFullDiskAccess,
-	// as Exclude.
-	Include(ctx context.Context, run runner.Runner, path string) error
+	// Include stops keeping out path, kept out fixed or where it is:
+	// ErrNoFullDiskAccess, as Exclude.
+	Include(ctx context.Context, run runner.Runner, path string, fixed bool) error
 	// NeedsAdmin is whether keeping a path out, fixed or where it is, needs
 	// an administrator's password.
 	NeedsAdmin(fixed bool) bool

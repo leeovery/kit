@@ -227,24 +227,25 @@ func (exclusions) Excluded(ctx context.Context, run runner.Runner, here []string
 // Exclude excludes path: fixed, through sudo; else where it is. Either
 // needs Full Disk Access for the program kit runs in.
 func (exclusions) Exclude(ctx context.Context, run runner.Runner, path string, fixed bool) error {
-	if fixed {
-		return sudoTmutil(ctx, run, "addexclusion", path)
-	}
-	_, err := run.Run(ctx, runner.Command{Name: "tmutil", Args: []string{"addexclusion", path}})
-	return refused(err)
+	return tmutil(ctx, run, "addexclusion", path, fixed)
 }
 
-// Include stops excluding path's fixed-path exclusion.
-func (exclusions) Include(ctx context.Context, run runner.Runner, path string) error {
-	return sudoTmutil(ctx, run, "removeexclusion", path)
+// Include stops excluding path, as Exclude excludes it.
+func (exclusions) Include(ctx context.Context, run runner.Runner, path string, fixed bool) error {
+	return tmutil(ctx, run, "removeexclusion", path, fixed)
 }
 
 // NeedsAdmin is whether the exclusion is fixed: tmutil needs root for
 // those.
 func (exclusions) NeedsAdmin(fixed bool) bool { return fixed }
 
-func sudoTmutil(ctx context.Context, run runner.Runner, verb, path string) error {
-	_, err := run.Run(ctx, runner.Command{Name: "sudo", Args: []string{"-n", "tmutil", verb, "-p", path}})
+// tmutil runs tmutil's verb on path: fixed, through sudo; else where it is.
+func tmutil(ctx context.Context, run runner.Runner, verb, path string, fixed bool) error {
+	cmd := runner.Command{Name: "tmutil", Args: []string{verb, path}}
+	if fixed {
+		cmd = runner.Command{Name: "sudo", Args: []string{"-n", "tmutil", verb, "-p", path}}
+	}
+	_, err := run.Run(ctx, cmd)
 	return refused(err)
 }
 
