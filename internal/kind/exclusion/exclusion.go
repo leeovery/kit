@@ -5,8 +5,8 @@
 // plain path is kept out fixed, which holds before its folder exists. A glob
 // stands for the folders it matches now, each kept out where it is, whether
 // it's added, removed or checked. The globs are expanded on every check, so
-// a new folder matching one, with a tool keeping it out without a password,
-// kit's scheduled run keeps out within the hour.
+// kit's scheduled run keeps a new folder matching one out within the hour,
+// when the tool keeps it out without a password.
 package exclusion
 
 import (
@@ -133,16 +133,18 @@ func (x *Exclusions) glob(name string) (glob string, matches []string, err error
 
 // Missed finds which of names, globs, are kept out, as Installed lists only
 // what they match: each with a match any excluder keeps out, so removing it
-// puts its matches back in backups. One matching nothing isn't.
+// puts its matches back in backups. One matching nothing isn't, nor one kit
+// can't read, which Install says. A glob's match is itself, though its
+// folder's name reads as a glob: Installed lists it, or it isn't kept out.
 func (x *Exclusions) Missed(ctx context.Context, names []string) ([]kind.Installed, error) {
 	var out []kind.Installed
 	for _, name := range names {
-		if !isGlob(name) {
+		if x.matched[name] || !isGlob(name) {
 			continue
 		}
 		_, matches, err := x.glob(name)
 		if err != nil {
-			return nil, err
+			continue
 		}
 		kept, err := x.anyKept(ctx, matches)
 		if err != nil {
@@ -235,11 +237,7 @@ func (x *Exclusions) Install(ctx context.Context, names []string) error {
 	if err := x.held(ctx); err != nil {
 		return err
 	}
-	paths, err := x.paths(names)
-	if err != nil {
-		return err
-	}
-	var errs []error
+	paths, errs := x.paths(names, nil)
 	for _, ex := range x.excluders {
 		for _, p := range paths {
 			err := kind.AdminAgain(ctx, func() error { return ex.Exclude(ctx, x.run, p.full, p.fixed) })
@@ -254,27 +252,45 @@ func (x *Exclusions) Install(ctx context.Context, names []string) error {
 
 // Remove stops keeping each path out as Install keeps it out, through the
 // excluders keeping it out, held and ended as Install is for want of Full
-// Disk Access.
+// Disk Access. A name an excluder keeps out fixed is that path, though it
+// reads as a glob, as a folder called Backup [old] does.
 func (x *Exclusions) Remove(ctx context.Context, names []string) error {
 	if err := x.held(ctx); err != nil {
 		return err
 	}
-	paths, err := x.paths(names)
-	if err != nil {
-		return err
+	var errs []error
+	// fixed is each excluder's fixed exclusions, nil for one that couldn't
+	// say, which is left.
+	fixed := make([][]string, len(x.excluders))
+	for i, ex := range x.excluders {
+		kept, err := ex.Excluded(ctx, x.run, nil)
+		if err != nil {
+			errs = append(errs, err)
+			continue
+		}
+		fixed[i] = append([]string{}, kept...)
 	}
+	paths, unread := x.paths(names, func(full string) bool {
+		return slices.ContainsFunc(fixed, func(kept []string) bool { return slices.Contains(kept, full) })
+	})
+	errs = append(errs, unread...)
 	var here []string
 	for _, p := range paths {
 		if !p.fixed {
 			here = append(here, p.full)
 		}
 	}
-	var errs []error
-	for _, ex := range x.excluders {
-		kept, err := ex.Excluded(ctx, x.run, here)
-		if err != nil {
-			errs = append(errs, err)
+	for i, ex := range x.excluders {
+		kept := fixed[i]
+		if kept == nil {
 			continue
+		}
+		if len(here) > 0 {
+			var err error
+			if kept, err = ex.Excluded(ctx, x.run, here); err != nil {
+				errs = append(errs, err)
+				continue
+			}
 		}
 		for _, p := range paths {
 			if !slices.Contains(kept, p.full) {
@@ -297,27 +313,30 @@ type path struct {
 	fixed      bool
 }
 
-// paths are the paths names stand for: a glob's matches now, and a glob's
-// match, where they are, first; a plain path fixed.
-func (x *Exclusions) paths(names []string) ([]path, error) {
+// paths are the paths names stand for, where they are first, then fixed: a
+// glob's match is itself, where it is, though its folder's name reads as a
+// glob; a path literal says is kept out fixed (nil: none) is itself, fixed;
+// any other glob is its matches now, where they are, unread failing that
+// name alone; and a plain path is itself, fixed.
+func (x *Exclusions) paths(names []string, literal func(full string) bool) ([]path, []error) {
 	var here, fixed []path
+	var errs []error
 	for _, name := range names {
+		full := tilde.Expand(x.home, name)
 		switch {
-		case isGlob(name):
+		case x.matched[name]:
+			here = append(here, path{name: name, full: full})
+		case literal != nil && literal(full), !isGlob(name):
+			fixed = append(fixed, path{name: name, full: full, fixed: true})
+		default:
 			_, matches, err := x.glob(name)
-			if err != nil {
-				return nil, err
-			}
+			errs = append(errs, err)
 			for _, m := range matches {
 				here = append(here, path{name: tilde.Shown(x.home, m), full: m})
 			}
-		case x.matched[name]:
-			here = append(here, path{name: name, full: tilde.Expand(x.home, name)})
-		default:
-			fixed = append(fixed, path{name: name, full: tilde.Expand(x.home, name), fixed: true})
 		}
 	}
-	return slices.Concat(here, fixed), nil
+	return slices.Concat(here, fixed), errs
 }
 
 // SetAccess is how the kind finds out whether its changes are held for want

@@ -365,7 +365,8 @@ func TestExclusionsRefusalKeepsEarlierFailures(t *testing.T) {
 // declared, stands for the folders it matches now: each kept out where it
 // is, never fixed, so with no password; it's kept out while any match is,
 // and removing it puts back each match kept out. One matching nothing does
-// nothing, and isn't an error; one kit can't read is, naming it.
+// nothing, and isn't an error; one kit can't read is, naming it, though
+// whether it's kept out isn't.
 func TestExclusionsGlobGiven(t *testing.T) {
 	const glob = "~/Library/Application Support/*/GPUCache"
 	for _, tt := range []struct {
@@ -408,8 +409,8 @@ func TestExclusionsGlobGiven(t *testing.T) {
 				t.Errorf("Blocked() = %+v; want nothing held for the password", blocked)
 			}
 			missed, err := x.Missed(t.Context(), given)
-			if got := len(missed) == 1 && missed[0].Name == tt.glob; got != tt.missed || !errorSays(err, tt.err) {
-				t.Errorf("Missed() = %+v, %v; want kept out %v, error %q", missed, err, tt.missed, tt.err)
+			if got := len(missed) == 1 && missed[0].Name == tt.glob; got != tt.missed || err != nil {
+				t.Errorf("Missed() = %+v, %v; want kept out %v, and no error: Install says it", missed, err, tt.missed)
 			}
 			if err := x.Install(t.Context(), given); !errorSays(err, tt.err) || !slices.Equal(keeper.did, done(tt.install)) {
 				t.Errorf("Install() = %v, did %q; want %q, error %q", err, keeper.did, done(tt.install), tt.err)
@@ -419,6 +420,63 @@ func TestExclusionsGlobGiven(t *testing.T) {
 				t.Errorf("Remove() = %v, did %q; want %q, error %q", err, keeper.did, done(tt.remove), tt.err)
 			}
 		})
+	}
+}
+
+// A glob's match is itself, though its folder's name reads as a glob, as
+// Site [old] or Odd [ does: kept out where it is, checked as itself, and
+// never read again as a glob, so it's neither missed nor failed. A glob
+// given that kit can't read fails that name alone, the rest kept out.
+func TestExclusionsMatchesNamedLikeGlobs(t *testing.T) {
+	h := home(t)
+	for _, app := range []string{"Site [old]", "Odd ["} {
+		if err := os.MkdirAll(filepath.Join(h, "Library/Application Support", app, "GPUCache"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	old, odd := h+"/Library/Application Support/Site [old]/GPUCache", h+"/Library/Application Support/Odd [/GPUCache"
+	keeper := &fakeExcluder{fixed: []string{h + "/.cache", "/Applications"}, here: []string{old}}
+	x := exclusion.New(runnertest.New(t), h, []tool.Excluder{keeper})
+	list, err := x.Expand(declared)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res := kind.Compare(t.Context(), x, list)
+	var got []string
+	for _, it := range res.Items {
+		got = append(got, it.Name+" "+it.State)
+	}
+	want := []string{"~/Library/Application Support/Odd [/GPUCache missing", "~/Library/Application Support/One/GPUCache missing", "~/Library/Application Support/Two/GPUCache missing"}
+	if res.Reason != "" || !slices.Equal(got, want) {
+		t.Errorf("Compare() = %q, %q; want %q: Site [old]'s match kept out, Odd ['s missing", res.Reason, got, want)
+	}
+	names := []string{"~/Library/Application Support/Site [old]/GPUCache", "~/Library/Application Support/Odd [/GPUCache"}
+	if missed, err := x.Missed(t.Context(), names); len(missed) != 0 || err != nil {
+		t.Errorf("Missed() = %+v, %v; want none: each match is Installed's to list", missed, err)
+	}
+	err = x.Install(t.Context(), append(names, "~/Library/[", "/Volumes/Later"))
+	if !errorSays(err, `"~/Library/[" isn't a pattern kit reads`) {
+		t.Errorf("Install() = %v; want the glob kit can't read named", err)
+	}
+	if want := []string{"here " + old, "here " + odd, "fixed /Volumes/Later"}; !slices.Equal(keeper.did, want) {
+		t.Errorf("did %q, want %q: each match where it is, the rest of the batch done", keeper.did, want)
+	}
+}
+
+// A path kept out fixed whose name reads as a glob, as one added in Time
+// Machine's settings can, is itself: removing it takes it off, through sudo,
+// though as a glob it would match nothing.
+func TestExclusionsRemoveAFixedPathNamedLikeAGlob(t *testing.T) {
+	h := home(t)
+	fake := runnertest.New(t)
+	x := exclusion.New(fake, h, backup.Excluders([]string{timemachine.ID}))
+	fake.On("defaults", "export", timemachine.Prefs, "-").Prints("<plist><dict><key>SkipPaths</key><array><string>/Volumes/Backup [old]</string></array></dict></plist>")
+	fake.On("sudo", "-n", "tmutil", "removeexclusion", "-p", "/Volumes/Backup [old]")
+	if err := x.Remove(t.Context(), []string{"/Volumes/Backup [old]"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := ran(fake); got[len(got)-1] != "sudo -n tmutil removeexclusion -p /Volumes/Backup [old]" {
+		t.Errorf("ran %q; want it taken off fixed", got)
 	}
 }
 
