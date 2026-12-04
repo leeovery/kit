@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.12] - 2026-12-04
+
+🔧 Changed
+- Backup exclusion globs now stand for the folders they match, each kept out where it is — adding, removing or checking a glob acts on those folders instead of treating the pattern as a single path.
+
+🐛 Fixed
+- Removing a backup exclusion that was set where the folder is now works, so folders matched by a glob go back into backups.
+- Removing a glob exclusion no longer leaves its matched folders excluded.
+- Folder names that look like globs, such as `Backup [old]`, are now removed as the literal path when they were kept out fixed.
+- The administrator password is now asked for when removing or adding exclusions only where it is needed.
+
 ## [0.6.11] - 2026-12-03
 
 Removing an app now also offers to take out the config lines that exist only for it.
