@@ -125,7 +125,7 @@ it. `kit apply` installs it.
 
 ## A Mac you already use
 
-**Snapshot.** What `kit setup` declares of a Mac in use, in that Mac's own declarations file. It
+**Snapshot.** What `kit init` declares of a Mac in use, in that Mac's own declarations file. It
 holds the Mac as it stands:
 
 - everything installed and not yet declared, of each kind whose program is there;

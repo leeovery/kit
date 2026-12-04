@@ -58,16 +58,32 @@ You need macOS 15 or later on Apple silicon, the Macs Homebrew supports. On an I
 Homebrew gives only its best effort. You also need a GitHub account, where kit makes a private
 kit-config if you have none. 1Password is needed only for secrets.
 
-```bash
-# On a Mac you already use, with Homebrew
-brew install leeovery/tools/kit
+On a Mac you already use, with Homebrew, give this prompt to Claude Code or another agent:
+
+```text
+Install kit with `brew install leeovery/tools/kit`,
+then run `kit setup` and follow what it prints.
 ```
 
+Your agent reads the guide `kit setup` prints, asks you what `kit init` needs, then runs it.
+
+<details>
+<summary>Set it up yourself</summary>
+
 ```bash
-# On a blank Mac: the boot, in Terminal
-/bin/bash -c "$(curl -fsSL \
-https://raw.githubusercontent.com/leeovery/kit/main/install.sh)"
+# Install kit with Homebrew
+brew install leeovery/tools/kit
+# Make or join kit-config, declaring this Mac
+kit init
 ```
+
+`kit init` asks a few questions, then runs `kit apply`.
+[Your first kit-config](docs/first-config.md) says what it declares.
+
+</details>
+
+<details>
+<summary>Removing kit</summary>
 
 kit has no uninstall command. Before `brew uninstall kit`, delete
 `~/Library/LaunchAgents/com.leeovery.kit.nightly.plist`, or launchd keeps opening kit.app every
@@ -79,22 +95,36 @@ hour. Uninstalling kit leaves:
 - the values of your secrets, in `~/.secrets.zsh` and their files;
 - the logs, in `~/Library/Logs/kit`.
 
+</details>
+
+On a blank Mac, skip all this: [one line in Terminal](#a-blank-mac-from-one-line) sets it up.
+
 ## Quick start
 
-On a blank Mac, the install line is the whole start: the boot ends in `kit apply`.
-[A new Mac from one line](docs/new-mac.md) says what it asks. On a Mac you already use:
+Once kit looks after your Mac, however it was set up:
 
 ```bash
-# Make or join kit-config, declaring this Mac
-kit setup
 # See how this Mac stands against kit-config
 kit status
-# Later: keep or undo what you changed by hand
+# Install jq, and declare it for this Mac
+kit brew add jq
+# Keep or undo what you changed by hand
 kit reconcile
 ```
 
-`kit setup` asks a few questions, then runs `kit apply`.
-[Your first kit-config](docs/first-config.md) says what it declares.
+## A blank Mac, from one line
+
+Paste one line into Terminal on a blank Mac, and kit sets it up from kit-config. If you have no
+kit-config yet, kit asks which repository to use, or creates one. You sign in to GitHub on your
+phone, and kit installs the rest, ending in `kit apply`.
+
+```bash
+# On a blank Mac, in Terminal
+/bin/bash -c "$(curl -fsSL \
+https://raw.githubusercontent.com/leeovery/kit/main/install.sh)"
+```
+
+[A new Mac from one line](docs/new-mac.md) says what it asks, and what waits for what.
 
 ## Questions you may have
 
@@ -106,7 +136,7 @@ kit reconcile
 - **I install things with brew myself.** They show up as drift after a day, for you to keep or
   remove. Put kit in front, as in `kit brew install jq`, and it declares them too.
   [Drift](docs/drift.md)
-- **Can an agent break my Mac?** kit's guide tells it to ask you before it removes anything.
+- **Can an agent break my Mac?** `kit agent` tells it to ask you before it removes anything.
   Installs that need your password wait for you at a terminal, and sign-ins are yours. [Agents](docs/agents.md)
 - **Is my kit-config public?** It must be private: the boot stops at a public kit-config, and
   `kit status` flags one. [Troubleshooting](docs/troubleshooting.md)

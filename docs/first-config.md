@@ -1,6 +1,6 @@
 # Your first kit-config, from the Mac you use
 
-`kit setup` brings the Mac you use today onto kit in one command. It makes a private
+`kit init` brings the Mac you use today onto kit in one command. It makes a private
 kit-config on GitHub and declares everything the Mac has, as it stands. Then it commits, pushes
 and runs `kit apply`. You'd run it on a Mac that's already set up, before kit looks after it.
 
@@ -10,14 +10,14 @@ and runs `kit apply`. You'd run it on a Mac that's already set up, before kit lo
 # On a Mac with Homebrew, install kit
 brew install leeovery/tools/kit
 # Bring this Mac onto kit
-kit setup
+kit init
 ```
 
-`kit setup` signs you in to GitHub and asks some questions. It ends on what it declared:
+`kit init` signs you in to GitHub and asks some questions. It ends on what it declared:
 
-<img src="../art/first-config-done.webp" alt="kit setup's end on a Mac in use: GitHub, kit-config and this Mac done, 370 things declared by part, two apps for Homebrew to take over, three left installed by hand, a note on secrets, and kit apply carrying on" width="573">
+<img src="../art/first-config-done.webp" alt="kit init's end on a Mac in use: GitHub, kit-config and this Mac done, 370 things declared by part, two apps for Homebrew to take over, three left installed by hand, a note on secrets, and kit apply carrying on" width="573">
 
-On a blank Mac, use the one-line install instead: see [A new Mac from one line](new-mac.md). A
+On a blank Mac, start from [A new Mac from one line](new-mac.md) instead. A
 Mac kit looks after already is refused.
 
 ## What it asks
@@ -64,12 +64,12 @@ file:
 
 ## A second Mac joins
 
-On your next Mac, plain `kit setup` finds kit-config on your account and offers to join it.
+On your next Mac, plain `kit init` finds kit-config on your account and offers to join it.
 Pick which Mac this is, or name one kit-config doesn't have yet:
 
 ```bash
 # Or answer with flags: join as a Mac named studio
-kit setup --join owner/kit-config --mac studio
+kit init --join owner/kit-config --mac studio
 ```
 
 A Mac kit-config doesn't name yet starts from what every Mac shares, or copies another with
@@ -77,11 +77,11 @@ A Mac kit-config doesn't name yet starts from what every Mac shares, or copies a
 
 ## Good to know
 
-- **Run it again if it stops.** `kit setup` carries on where it stopped, and nothing is made
-  twice. Bare `kit` at a terminal offers the same. Once the commit is pushed, setup is done.
+- **Run it again if it stops.** `kit init` carries on where it stopped, and nothing is made
+  twice. Bare `kit` at a terminal offers the same. It's done once the commit is pushed.
 - **A package with a private download is left out,** for good. Declare the token with
   `kit secret add`, then add the package with `kit brew add` or `kit cask add`.
-- **Never delete `~/.config/kit` part-way.** Setup moves files into it and links them back.
+- **Never delete `~/.config/kit` part-way.** `kit init` moves files into it and links them back.
 
 ## Reference
 
@@ -96,7 +96,7 @@ A Mac kit-config doesn't name yet starts from what every Mac shares, or copies a
 | `--adopt <cask>` | An app Homebrew takes over, by cask |
 
 Give `--restore`, `--link` or `--adopt` once for each path or cask. Without a terminal, kit
-asks nothing: a question its flag doesn't answer stops setup, naming the flag.
+asks nothing: a question its flag doesn't answer stops `kit init`, naming the flag.
 
 ## Related
 

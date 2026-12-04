@@ -534,7 +534,7 @@ kit-config's remote commits also come in as a run starts (`gitrepo`'s `BringIn`)
 the config, so a change one Mac pushes reaches the other within the hour, and drift is judged
 against it. `--plan` runs nothing, so brings nothing in. `kit list`, `kit why`, `kit log`, bare
 `kit` and the commands that change kit-config don't, staying quick and offline (those pull as
-they push); the boot and `kit setup` clone it. What isn't committed is left exactly as it is,
+they push); the boot and `kit init` clone it. What isn't committed is left exactly as it is,
 or nothing's brought in: with no commit here the upstream hasn't, the branch moves on to it
 (`git merge --ff-only --no-overwrite-ignore`), which writes only the files the remote's commits
 change, an edit elsewhere, staged or not, and a new file untouched (proven on real git: the
@@ -657,7 +657,8 @@ kit machine [<name>]         This Mac's name: shown, or set (one of kit.toml's M
 kit machine add <name>       Add a Mac to kit-config, a copy of another's or empty   [--from] [--description]
 kit terminal [<name>]        The terminal a new Mac's boot hands over to: shown, or set in kit.toml   [--none]
 kit nightly at [<time>]      When the nightly run falls due: shown, or set in kit.toml (nightly_at)
-kit setup                    Set up a Mac in use: kit-config made or joined, the Mac declared as it is, then kit apply   [--create|--join] [--mac] [--from] [--restore|--no-restore] [--prefs|--no-prefs] [--link|--no-link] [--adopt|--no-adopt] [--apply|--no-apply]
+kit init                     Set up a Mac in use: kit-config made or joined, the Mac declared as it is, then kit apply   [--create|--join] [--mac] [--from] [--restore|--no-restore] [--prefs|--no-prefs] [--link|--no-link] [--adopt|--no-adopt] [--apply|--no-apply]
+kit setup                    The guide an agent follows to set up a Mac in use with kit init: plain text, no --json
 
 What kit manages, a command each:
 kit <kind> add <name>...     Install, and declare for this Mac   [--shared] [--temp] [--note]
@@ -722,8 +723,9 @@ whole, then kit.toml alone committed and pushed as `kit machine add` is, the mes
 run. A value kit.toml says already changes nothing and commits nothing, its step saying so; set
 when it was the default, `nightly_at` is written, so the time holds should the default change.
 
-`kit setup` is the front door for a Mac in use, as the boot is for a blank one (the maintainer,
-18 Nov 2026): one command, all the way, its steps through the engine, each found done by its
+`kit init` is the front door for a Mac in use, as the boot is for a blank one (the maintainer,
+18 Nov 2026; named `kit setup` till 4 Dec 2026, when `kit setup` became the agent's guide to
+it, as in the maintainer's other tools): one command, all the way, its steps through the engine, each found done by its
 check looking at what's there, the clone and git's settings in it, GitHub and the Mac, its
 record in kit's state (`setup.json`) keeping only the choices made, so a run stopped anywhere,
 a question cancelled, one its flag doesn't answer, or a clone, a setting or a push cut short,
@@ -818,8 +820,8 @@ stay as they were, kit-config's never pushed, and nothing's said of the apps ins
 or secrets. A checklist scrolls in the room the row and the keys leave, and the keys wrap only
 between keys. Bare `kit` at a terminal, its keys too, offers it while setup hasn't finished: a
 setup stopped part-way, enter carries it on; the config folder absent or empty, as setup starts
-on, enter runs `kit setup`; any other key leaves. Every command that needs a config and finds
-none names `kit setup` first.
+on, enter runs `kit init`; any other key leaves. Every command that needs a config and finds
+none names `kit init` first.
 
 Every Mac's SSH host key is recorded in its table, `host_key`, its type then the key (a host key
 is public), and its local hostname, `local_hostname`, as macOS's LocalHostName has it (`scutil
@@ -1060,7 +1062,7 @@ path on this Mac, a helper's URL. With no remote it's pushed to or fetched from,
 
 One runner layer hides every secret from what every command gives back: `runner.Hidden`, in each
 run's stack (`cli`'s `commands`, which builds every runner a command with a secret can run through:
-a run's, the pull's, the boot's, kit setup's for each PATH, and the relay's, which runs in `kit
+a run's, the pull's, the boot's, kit init's for each PATH, and the relay's, which runs in `kit
 secret signin`'s), above what reports and streams commands and beneath `gh.Authed`, so it sees every
 secret a command's context sets (`runner.WithSecretEnv`), from a held section's install, a step of
 the person's own, a copied line or gh's token alike. For each command it hides the exact values of
@@ -1077,7 +1079,7 @@ made from errors joined above the layer.
 
 Every command kit runs whose command is gh or git itself (this check, the GitHub extensions' kind,
 kit prefs' proof before a push, kit-config's sync, the lines of the person's own checks and jobs,
-the boot's and kit setup's; not a script, or `sh -c`, that runs either) goes through `gh.Authed`,
+the boot's and kit init's; not a script, or `sh -c`, that runs either) goes through `gh.Authed`,
 outermost in each run's runner. It gives a gh or git command `GH_TOKEN` when kit-config declares
 that variable as a secret for the Mac, shared or its own: its value as `~/.secrets.zsh` holds it,
 read by the secret kind's own reader as each command starts, so one synced earlier in the run
@@ -1387,7 +1389,7 @@ and says `kit status` tells how it stands. Turning the feature off only undeclar
 of the grants that fails says it can't tell, never ok, naming Full Disk Access when sqlite3
 couldn't open the database. A snapshot declares it as its service is, as the person switched
 it, reading no grants; a feature it can't look at is left out, the rest declared, and the
-Features row on kit setup's screen says what it missed, as the Backups row does of a backup
+Features row on kit init's screen says what it missed, as the Backups row does of a backup
 tool it can't look at. A step whose apply needs an
 administrator's password says so (`Admin`), and `kit apply` asks for the password as the run starts, the step waiting for the answer, and
 `kit reconcile` before anything is applied, as for the kinds whose installs need it: asked once
@@ -1712,7 +1714,7 @@ yet, and pushes once every push URL is proven private (`boot.ProvenPrivate`, sha
 setup), its branch made by the push (`BranchMayBeMissing`). The record (`fresh`) keeps the
 choice, so a boot run again asks nothing again; once pushed, it's a config as any other.
 Without a terminal it stops, naming `--config`: a new config is made at a terminal, or with
-`kit setup`.
+`kit init`.
 
 **12. Data restore — built.** `[restore]`, copied from the Mac a new one starts from, over SSH
 and pinned to its host key, else from its backups; the boot its one trigger.
@@ -1721,7 +1723,8 @@ and pinned to its host key, else from its backups; the boot its one trigger.
 
 **14. The whole-codebase review — done.** Its bugs fixed, and what cost more than it gave cut.
 
-**15. Agents — built.** `kit agent`'s guide, `--json` from every command an agent reads.
+**15. Agents — built.** `kit agent`'s guide, `kit setup`'s for a Mac in use, `--json` from
+every command an agent reads.
 
 **Then:** the Mac mini onto kit; Claude Code's skills, through their installer, when they're
 wanted.
