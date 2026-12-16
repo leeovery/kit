@@ -20,7 +20,7 @@ import (
 // config, running what its Match exec lines say (ssh, which finds the home
 // folder by the user, never HOME), and build, sign and copy kit's app
 // (swiftc, codesign, ditto).
-var stubbed = []string{"agntc", "brew", "bun", "claude", "codesign", "composer", "curl", "defaults", "diskutil", "ditto", "dns-sd", "gh", "git", "go", "ioreg", "killall", "launchctl", "mas", "mdfind", "mdutil", "mount", "mount_apfs", "npm", "op", "open", "osascript", "pkgutil", "pmset", "pnpm", "rsync", "scutil", "sqlite3", "ssh", "sudo", "sw_vers", "swiftc", "sysctl", "system_profiler", "systemsetup", "tmutil", "tmux", "umount", "uv", "yarn"}
+var stubbed = []string{"brew", "bun", "claude", "codesign", "composer", "curl", "defaults", "diskutil", "ditto", "dns-sd", "gh", "git", "go", "ioreg", "killall", "launchctl", "mas", "mdfind", "mdutil", "mount", "mount_apfs", "npm", "npx", "op", "open", "osascript", "pkgutil", "pmset", "pnpm", "rsync", "scutil", "sqlite3", "ssh", "sudo", "sw_vers", "swiftc", "sysctl", "system_profiler", "systemsetup", "tmutil", "tmux", "umount", "uv", "yarn"}
 
 // stubs is a directory of stand-ins for the stubbed programs. Each run of one
 // adds a line to the record, its name and arguments, and fails.

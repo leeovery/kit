@@ -72,7 +72,7 @@ Each kind waits for what it needs:
 
 - npm packages wait for npm, from a formula;
 - GitHub CLI extensions wait for `gh`, App Store apps for `mas`;
-- MCP servers wait for `claude`, and skills for `agntc`;
+- MCP servers wait for `claude`, and skills for `npx`, which runs agntc;
 - a line from a private tap waits for its token to sync;
 - login items wait for the casks and App Store apps;
 - MCP servers, skills and steps declared `--after restore` wait for the data restore.
