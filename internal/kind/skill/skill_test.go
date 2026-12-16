@@ -74,9 +74,9 @@ func TestCompare(t *testing.T) {
 // name, its version kept; a longer path, the pack there. Each runs from home.
 func TestInstall(t *testing.T) {
 	fake := runnertest.New(t)
-	fake.On("agntc", "add", "-g", "pbakaus/impeccable", "--all", "--json").Prints(`{"ok": true}`)
-	fake.On("agntc", "add", "-g", "github/gh-stack@^0.2", "--skill", "gh-stack", "--json").Prints(`{"ok": true}`)
-	fake.On("agntc", "add", "-g", "acme/skills/packs/go", "--pack", "--json").Prints(`{"ok": true}`)
+	fake.On("npx", "--yes", "agntc@latest", "add", "-g", "pbakaus/impeccable", "--all", "--json").Prints(`{"ok": true}`)
+	fake.On("npx", "--yes", "agntc@latest", "add", "-g", "github/gh-stack@^0.2", "--skill", "gh-stack", "--json").Prints(`{"ok": true}`)
+	fake.On("npx", "--yes", "agntc@latest", "add", "-g", "acme/skills/packs/go", "--pack", "--json").Prints(`{"ok": true}`)
 	dir := home(t, "")
 	if err := skill.New(fake, dir).Install(t.Context(), []string{"pbakaus/impeccable", "github/gh-stack/gh-stack@^0.2", "acme/skills/packs/go"}); err != nil {
 		t.Fatal(err)
@@ -91,9 +91,9 @@ func TestInstall(t *testing.T) {
 // A name after the repo that's no skill there is a pack at that path.
 func TestInstallAPack(t *testing.T) {
 	fake := runnertest.New(t)
-	fake.On("agntc", "add", "-g", "leeovery/agentic-skills@^0.2", "--skill", "laravel", "--json").
+	fake.On("npx", "--yes", "agntc@latest", "add", "-g", "leeovery/agentic-skills@^0.2", "--skill", "laravel", "--json").
 		Prints(`{"ok": false, "error": {"message": "leeovery/agentic-skills: no skill named \"laravel\""}}`).Exits(1)
-	fake.On("agntc", "add", "-g", "leeovery/agentic-skills/laravel@^0.2", "--pack", "--json").Prints(`{"ok": true}`)
+	fake.On("npx", "--yes", "agntc@latest", "add", "-g", "leeovery/agentic-skills/laravel@^0.2", "--pack", "--json").Prints(`{"ok": true}`)
 	if err := skill.New(fake, home(t, "")).Install(t.Context(), []string{"leeovery/agentic-skills/laravel@^0.2"}); err != nil {
 		t.Fatal(err)
 	}
@@ -103,7 +103,7 @@ func TestInstallAPack(t *testing.T) {
 // that's no repo isn't tried.
 func TestInstallFails(t *testing.T) {
 	fake := runnertest.New(t)
-	fake.On("agntc", "add", "-g", "github/gh-stack", "--skill", "gh-stack", "--json").
+	fake.On("npx", "--yes", "agntc@latest", "add", "-g", "github/gh-stack", "--skill", "gh-stack", "--json").
 		Prints(`{"ok": false, "error": {"message": "gh-stack: files in the way: .claude/skills/gh-stack/", "flags": ["--overwrite"]}}`).Exits(1)
 	err := skill.New(fake, home(t, "")).Install(t.Context(), []string{"github/gh-stack/gh-stack", "gh-stack"})
 	want := "gh-stack: files in the way: .claude/skills/gh-stack/\ngh-stack isn't a GitHub repo, as owner/repo, and what in it"
@@ -125,7 +125,7 @@ func TestHomePaths(t *testing.T) {
 
 func TestRemove(t *testing.T) {
 	fake := runnertest.New(t)
-	fake.On("agntc", "remove", "-g", "github/gh-stack/gh-stack", "-y", "--json").Prints(`{"ok": true}`)
+	fake.On("npx", "--yes", "agntc@latest", "remove", "-g", "github/gh-stack/gh-stack", "-y", "--json").Prints(`{"ok": true}`)
 	if err := skill.New(fake, home(t, "")).Remove(t.Context(), []string{"github/gh-stack/gh-stack@^0.2"}); err != nil {
 		t.Fatal(err)
 	}

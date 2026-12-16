@@ -1,5 +1,6 @@
 // Package skill is Claude's skills installed for every project, in
-// ~/.claude, by agntc: each named as agntc keys it, a GitHub repo and what in
+// ~/.claude, by agntc, which npx runs at its latest release, so no installed
+// copy of it goes stale: each named as agntc keys it, a GitHub repo and what in
 // it, as in github/gh-stack/gh-stack, the skill of that name, or
 // leeovery/agentic-skills/laravel, the pack at that path; the repo alone when
 // it is one skill or pack. A version or range may follow, as in
@@ -62,10 +63,10 @@ func New(run runner.Runner, home string) *Skills {
 }
 
 func (*Skills) Name() string    { return kindName }
-func (*Skills) Program() string { return "agntc" }
+func (*Skills) Program() string { return "npx" }
 
 func (s *Skills) agntc(ctx context.Context, args ...string) error {
-	res, err := s.run.Run(ctx, runner.Command{Name: "agntc", Args: append(args, "--json"), Dir: s.home, Timeout: installTimeout})
+	res, err := s.run.Run(ctx, runner.Command{Name: "npx", Args: append([]string{"--yes", "agntc@latest"}, append(args, "--json")...), Dir: s.home, Timeout: installTimeout})
 	if _, exited := errors.AsType[*runner.ExitError](err); !exited {
 		return err
 	}
