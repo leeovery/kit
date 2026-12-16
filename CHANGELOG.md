@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.14] - 2026-12-16
+
+🔧 Changed
+
+- Claude skills now install through `npx --yes agntc@latest` — always the latest agntc, with no stale global copy to leave installs missing newer releases, and npx must be available.
+
 ## [0.6.13] - 2026-12-04
 
 Agents can now set up a Mac already in use by following a guide that `kit setup` prints.
