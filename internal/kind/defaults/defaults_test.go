@@ -330,6 +330,67 @@ func TestADeclaredSettingThatsNoiseIsComparedAsDeclared(t *testing.T) {
 	}
 }
 
+// inputSources is the list of input sources turned on: the keyboard layouts
+// named, then macOS's own palettes, by bundle id.
+func inputSources(layouts, palettes []string) string {
+	var b strings.Builder
+	b.WriteString("<array>")
+	for _, l := range layouts {
+		b.WriteString("<dict><key>InputSourceKind</key><string>Keyboard Layout</string><key>KeyboardLayout Name</key><string>" + l + "</string></dict>")
+	}
+	for _, p := range palettes {
+		b.WriteString("<dict><key>Bundle ID</key><string>" + p + "</string><key>InputSourceKind</key><string>Non Keyboard Input Method</string></dict>")
+	}
+	b.WriteString("</array>")
+	return b.String()
+}
+
+// macOS adds palettes of its own to the list of input sources turned on, and
+// takes them out: only the keyboard layouts and input methods in it are the
+// person's, declared or watched.
+func TestMacOSsOwnInputSourcesArentCompared(t *testing.T) {
+	const name = "com.apple.HIToolbox:AppleEnabledInputSources"
+	british := []string{"British"}
+	before := inputSources(british, []string{"com.apple.CharacterPaletteIM", "com.apple.inputmethod.EmojiFunctionRowItem"})
+	cases := []struct {
+		name, now         string
+		declared, watched []string
+	}{
+		{"a palette added and one gone", inputSources(british, []string{"com.apple.CharacterPaletteIM", "com.apple.PressAndHold"}), nil, nil},
+		{"no palettes", inputSources(british, nil), nil, nil},
+		{"a layout added", inputSources([]string{"British", "U.S."}, nil), []string{name + " diverged set to a new value"}, []string{name + " extra"}},
+		{"an input method added", strings.Replace(before, "<array>", "<array><dict><key>Bundle ID</key><string>com.apple.inputmethod.Kotoeri.RomajiTyping</string><key>InputSourceKind</key><string>Keyboard Input Method</string></dict>", 1), []string{name + " diverged set to a new value"}, []string{name + " extra"}},
+		{"the layout changed", inputSources([]string{"U.S."}, []string{"com.apple.CharacterPaletteIM"}), []string{name + " diverged set to a new value"}, []string{name + " extra"}},
+	}
+	for _, c := range cases {
+		for _, how := range []struct {
+			name  string
+			pairs []string
+			want  []string
+		}{
+			{"declared", []string{name, "'" + before + "'"}, c.declared},
+			{"watched", nil, c.watched},
+		} {
+			t.Run(c.name+", "+how.name, func(t *testing.T) {
+				m := newMac(t)
+				list := m.declare(how.pairs...)
+				m.set("com.apple.HIToolbox", "<key>AppleEnabledInputSources</key>"+before)
+				if got := m.items(list); len(got) != 0 {
+					t.Fatalf("items = %q; want none yet", got)
+				}
+				m.set("com.apple.HIToolbox", "<key>AppleEnabledInputSources</key>"+c.now)
+				if got := m.items(list); !slices.Equal(got, how.want) {
+					t.Errorf("items = %q, want %q", got, how.want)
+				}
+				const palette = "Non Keyboard Input Method"
+				if v, err := m.d.Value(t.Context(), name); err != nil || strings.Count(v, palette) != strings.Count(c.now, palette) {
+					t.Errorf("Value() = %q, %v; want it whole, macOS's palettes too", v, err)
+				}
+			})
+		}
+	}
+}
+
 // Every setting a Mac on macOS 26 had in the watched domains, and their
 // currentHost copies, set after kit took their values: what's macOS's own,
 // as the snapshot judges it, or noise, never shows, the person's choices
