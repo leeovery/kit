@@ -75,10 +75,12 @@
   ;; Composer, as Homebrew installs it, and Node (so npm), as mise does.
   (regex #"/Cellar/composer/")
   (home-subpath "/.local/share/mise/installs/node")
-  ;; Other package managers, as Homebrew installs them.
+  ;; Other package managers, as Homebrew installs them, and Bun as mise does
+  ;; too, for a project that names a version.
   (regex #"/Cellar/pnpm/")
   (regex #"/Cellar/yarn/")
   (regex #"/Cellar/bun/")
+  (home-subpath "/.local/share/mise/installs/bun")
   (regex #"/Cellar/uv/")
   ;; git: the system's, the command-line tools', Xcode's and Homebrew's.
   (literal "/usr/bin/git")

@@ -114,6 +114,51 @@ var chosen = map[string][]string{
 	"com.apple.menuextra.clock": {"ShowDate"},
 }
 
+// macOSEntries says, of each setting that's a list macOS adds entries of its
+// own to, and takes them out of, which those are: never compared.
+var macOSEntries = map[string]func(entry map[string]any) bool{
+	// The palettes beside the keyboard layouts and input methods turned on:
+	// the character viewer, a held key's accents, the Touch Bar's emoji.
+	"com.apple.HIToolbox:AppleEnabledInputSources": func(entry map[string]any) bool {
+		return entry["InputSourceKind"] == "Non Keyboard Input Method"
+	},
+}
+
+// same reports whether a and b are the same value of the setting name, but
+// for the entries macOS keeps in it.
+func same(name string, a, b any) bool {
+	return plist.Equal(withoutMacOSs(name, a), withoutMacOSs(name, b))
+}
+
+// onlyMacOSs reports whether the setting name's values is and was, as XML,
+// differ in nothing but the entries macOS keeps in it: never when either
+// doesn't read, as one not set.
+func onlyMacOSs(name, is, was string) bool {
+	if macOSEntries[name] == nil {
+		return false
+	}
+	a, err := plist.ReadValue(is)
+	if err != nil {
+		return false
+	}
+	b, err := plist.ReadValue(was)
+	return err == nil && same(name, a, b)
+}
+
+// withoutMacOSs is v, a value of the setting name, without the entries macOS
+// keeps in it.
+func withoutMacOSs(name string, v any) any {
+	list, ok := v.([]any)
+	macOSs := macOSEntries[name]
+	if !ok || macOSs == nil {
+		return v
+	}
+	return slices.DeleteFunc(slices.Clone(list), func(e any) bool {
+		entry, ok := e.(map[string]any)
+		return ok && macOSs(entry)
+	})
+}
+
 // Defaults is macOS settings, driven through defaults.
 type Defaults struct {
 	run      runner.Runner
@@ -350,10 +395,10 @@ func (d *Defaults) Installed(ctx context.Context) ([]kind.Installed, error) {
 		for _, name := range slices.Sorted(maps.Keys(d.declared)) {
 			dv := d.declared[name]
 			v, set := l.actual(dv.setting)
-			if set && plist.Equal(v, dv.value) {
+			if set && same(name, v, dv.value) {
 				rec.Seen[name], rec.SeenAs[name] = true, plist.XML(v)
 			}
-			diverged[name] = rec.Seen[name] && (!set || !asSeen(v, rec.SeenAs[name]))
+			diverged[name] = rec.Seen[name] && (!set || !asSeen(name, v, rec.SeenAs[name]))
 			if set || rec.Seen[name] {
 				out = append(out, kind.Installed{Name: name, Explicit: true})
 			}
@@ -366,15 +411,15 @@ func (d *Defaults) Installed(ctx context.Context) ([]kind.Installed, error) {
 	return out, err
 }
 
-// asSeen reports whether v, a declared setting's value on the Mac, is as
-// kit last saw it declared, seen, as XML: never when kit hasn't kept that,
-// as a kit before it didn't.
-func asSeen(v any, seen string) bool {
+// asSeen reports whether v, the declared setting name's value on the Mac, is
+// as kit last saw it declared, seen, as XML: never when kit hasn't kept
+// that, as a kit before it didn't.
+func asSeen(name string, v any, seen string) bool {
 	if seen == "" {
 		return false
 	}
 	was, err := plist.ReadValue(seen)
-	return err == nil && plist.Equal(v, was)
+	return err == nil && same(name, v, was)
 }
 
 // watchedSettings are a domain's settings as kit watches them, by name,
@@ -484,7 +529,7 @@ func (d *Defaults) changedIn(id string, now map[string]string, rec *record, own 
 			// none does.
 		case own(name, value):
 			takeQuietly(rec, name, is, set)
-		case is != was && !d.isDeclared(name):
+		case is != was && !d.isDeclared(name) && !onlyMacOSs(name, is, was):
 			out = append(out, kind.Installed{Name: name, Explicit: true, Removed: !set})
 		}
 	}
@@ -569,7 +614,7 @@ func (d *Defaults) Differs(ctx context.Context, names []string) (map[string]stri
 		switch {
 		case !set:
 			out[name] = "not set: macOS's default"
-		case !plist.Equal(v, dv.value):
+		case !same(name, v, dv.value):
 			out[name] = "set to " + show(v)
 		}
 	}

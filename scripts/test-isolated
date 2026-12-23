@@ -261,12 +261,18 @@ installed() {
 # every_installed prints each place the program name is, links resolved,
 # once each: the places given that hold it, and every one on PATH, as a
 # program found first there can be another than the one a test's PATH
-# finds.
+# finds. A shim of mise's leads to mise itself, which runs one of its
+# installs: with those among the places given, and there, the shim is left
+# out; else it's printed, so a program only mise's shim shows is never passed
+# over.
 every_installed() {
 	local name=$1 place found seen=$'\n'
 	shift
 	while IFS= read -r place; do
 		found=$(resolved "$place")
+		case $found$seen in
+		*/bin/mise$'\n'*"/mise/installs/$name/"*) continue ;;
+		esac
 		case $seen in
 		*$'\n'"$found"$'\n'*) continue ;;
 		esac
@@ -357,7 +363,7 @@ self_check() {
 	denies_running_every rsync /usr/bin/rsync /opt/homebrew/bin/rsync /usr/local/bin/rsync -- --version || status=1
 	denies_running pnpm "$(installed pnpm)" --version || status=1
 	denies_running yarn "$(installed yarn)" --version || status=1
-	denies_running bun "$(installed bun)" --version || status=1
+	denies_running_every bun "$HOME"/.local/share/mise/installs/bun/*/bin/bun -- --version || status=1
 	denies_running uv "$(installed uv)" --version || status=1
 	starts_clean || status=1
 	return "$status"

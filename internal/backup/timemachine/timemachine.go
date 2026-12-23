@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
@@ -216,12 +217,27 @@ func (exclusions) Excluded(ctx context.Context, run runner.Runner, here []string
 	if err != nil {
 		return nil, err
 	}
+	excluded := map[string]bool{}
 	for line := range strings.Lines(res) {
 		if path, ok := strings.CutPrefix(strings.TrimSpace(line), "[Excluded]"); ok {
-			out = append(out, strings.TrimSpace(path))
+			excluded[strings.TrimSpace(path)] = true
+		}
+	}
+	for _, path := range sticky {
+		if excluded[path] || excluded[resolved(path)] {
+			out = append(out, path)
 		}
 	}
 	return out, nil
+}
+
+// resolved is path with its symlinks followed, as tmutil isexcluded names a
+// path it's asked about; path itself when it can't be.
+func resolved(path string) string {
+	if at, err := filepath.EvalSymlinks(path); err == nil {
+		return at
+	}
+	return path
 }
 
 // Exclude excludes path: fixed, through sudo; else where it is. Either

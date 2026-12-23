@@ -550,6 +550,54 @@ func TestExclusionsGlobGivenThroughTimeMachine(t *testing.T) {
 	}
 }
 
+// A folder a glob matches through a symlink is kept out by the name matched,
+// though tmutil answers with where it really is: neither missing nor, there,
+// extra, whether the glob matches it there too or not.
+func TestExclusionsGlobThroughASymlink(t *testing.T) {
+	h, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, dir := range []string{"Code/one/worktrees", "Code/group/two/worktrees"} {
+		if err := os.MkdirAll(filepath.Join(h, dir), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for link, to := range map[string]string{"one-old": "one", "two-old": "group/two"} {
+		if err := os.Symlink(filepath.Join(h, "Code", to), filepath.Join(h, "Code", link)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	one, two := h+"/Code/one/worktrees", h+"/Code/group/two/worktrees"
+	matches := []string{h + "/Code/one-old/worktrees", one, h + "/Code/two-old/worktrees"}
+	for _, c := range []struct {
+		name string
+		two  string
+		want []string
+	}{
+		{"kept out", "[Excluded]", nil},
+		{"not kept out", "[Included]", []string{"~/Code/two-old/worktrees missing"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			fake := runnertest.New(t)
+			fake.On("defaults", "export", timemachine.Prefs, "-").Prints("<plist><dict><key>SkipPaths</key><array/></dict></plist>")
+			fake.On("tmutil", append([]string{"isexcluded"}, matches...)...).Prints("[Excluded]  " + one + "\n[Excluded]  " + one + "\n" + c.two + "  " + two + "\n")
+			x := exclusion.New(fake, h, backup.Excluders([]string{timemachine.ID}))
+			list, err := x.Expand(config.List{Entries: []config.Entry{{Name: "~/Code/*/worktrees", Scope: "shared", Line: 3}}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			var got []string
+			for _, it := range kind.Compare(t.Context(), x, list).Items {
+				got = append(got, it.Name+" "+it.State)
+			}
+			if !slices.Equal(got, c.want) {
+				t.Errorf("items = %q, want %q", got, c.want)
+			}
+		})
+	}
+}
+
 // ran are the commands fake ran, each its name and arguments, unquoted.
 func ran(fake *runnertest.Fake) []string {
 	var out []string
