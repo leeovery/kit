@@ -1,0 +1,14 @@
+{
+  "leeovery/agentic-skills/design-terminal": {
+    "ref": "design/v0.2.1",
+    "commit": "601744097511e98677bd8d807a388cadf4b950a4",
+    "files": [
+      ".claude/skills/design-terminal/"
+    ],
+    "type": "skill",
+    "cloneUrl": "https://github.com/leeovery/agentic-skills.git",
+    "installedAt": "2026-12-24T17:23:29.536Z",
+    "constraint": "^0.2.1",
+    "sourceSubpath": "design/skills/design-terminal"
+  }
+}
