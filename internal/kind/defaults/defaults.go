@@ -81,7 +81,7 @@ var noise = map[string][]string{
 		"NSNavPanel*", "NSNavLastRootDirectory", "NSOSPLastRootDirectory", "NSNavRecentPlaces", "*RecentDocuments*", "*LastUsed*",
 		"*Timestamp*", "*timestamp*", "*-stamp", "*Date", "*date", "*Heartbeat*",
 	},
-	"NSGlobalDomain":   {"com.apple.gms.*", "NSLinguisticDataAssets*", "AKLastIDMSEnvironment", "AKLastLocale", "NSPreferredWebServices", "com.apple.springing.*"},
+	"NSGlobalDomain":   {"com.apple.gms.*", "NSLinguisticDataAssets*", "ACDMonthlyAnalyticsLastPosted", "AKLastIDMSEnvironment", "AKLastLocale", "NSPreferredWebServices", "com.apple.springing.*"},
 	"com.apple.spaces": {"SpacesDisplayConfiguration"},
 	// The menu bar's item while an app uses the microphone or camera, and
 	// live activities.

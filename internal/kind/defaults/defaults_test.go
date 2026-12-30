@@ -286,6 +286,7 @@ func TestMacOSsOwnBookkeepingIsNoise(t *testing.T) {
 		{"the folder an open or save panel last showed", "NSGlobalDomain", "NSOSPLastRootDirectory", "AppleShowAllExtensions"},
 		{"the microphone and camera item", "com.apple.controlcenter", "NSStatusItem VisibleCC AudioVideoModule", "NSStatusItem Visible Bluetooth"},
 		{"live activities", "com.apple.controlcenter", "LiveActivityState", "NSStatusItem Visible Bluetooth"},
+		{"when the accounts' monthly analytics were last sent", "NSGlobalDomain", "ACDMonthlyAnalyticsLastPosted", "AppleShowAllExtensions"},
 		{"the locale Apple's account last saw", "NSGlobalDomain", "AKLastLocale", "AppleShowAllExtensions"},
 		{"the input source in use", "com.apple.HIToolbox", "AppleSelectedInputSources", "AppleEnabledInputSources"},
 		{"the input sources' history", "com.apple.HIToolbox", "AppleInputSourceHistory", "AppleEnabledInputSources"},
