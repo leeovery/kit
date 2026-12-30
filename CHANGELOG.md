@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.15] - 2026-12-30
+
+🐛 Fixed
+- macOS settings no longer show as changed just because macOS adds or removes its own input palettes, such as the character viewer — only your keyboard layouts and input methods are compared.
+- Time Machine exclusions reached through a symlink now read as excluded — the folder no longer shows as missing, with the folder it points to shown as extra.
+
 ## [0.6.14] - 2026-12-16
 
 🔧 Changed
